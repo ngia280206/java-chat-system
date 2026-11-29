@@ -2,7 +2,7 @@
 
 Authority: [C_Requirement.pdf](../C_Requirement.pdf), page 2 (Admin), page 3 (User), pages 4–5 (submission). Reviewed 2026-11-29 against the current checkout. Its extracted text is identical to `Final Project.pdf`; this was checked with PyMuPDF. Existing implementation/report descriptions are evidence of source coverage, not authority for changing a requirement.
 
-**Every application case below is NOT EXECUTED.** A named screen means a mock path exists, not a passed requirement. PostgreSQL scripts are also NOT EXECUTED. The earlier bcrypt payload check and static fixture audit are the only executed data checks; see [TEST_DATA.md](TEST_DATA.md) and [EXECUTION_LOG.txt](EXECUTION_LOG.txt). Do not mark #21 or later acceptance issues complete from this matrix alone.
+**Every application case below is NOT EXECUTED.** A named screen means a mock path exists, not a passed requirement. PostgreSQL installation, seeds, reference assertions and database recreation have since passed; see [TEST_DATA.md](TEST_DATA.md) and [EXECUTION_LOG.txt](EXECUTION_LOG.txt) for actual database results. Do not mark #21 or later application acceptance issues complete from this matrix alone.
 
 ## Preparation and evidence rules
 
@@ -15,7 +15,7 @@ Authority: [C_Requirement.pdf](../C_Requirement.pdf), page 2 (Admin), page 3 (Us
 
 ## Admin — page 2
 
-All rows: **NOT EXECUTED**. “SQL” refers to the independent `acceptance_statistics.sql` candidate reference, not an executed result.
+All application rows: **NOT EXECUTED**. “SQL” refers to the executed independent `acceptance_statistics.sql` candidate reference; its database results do not establish screen behavior.
 
 | ID | Requirement / screen | Inputs and expected acceptance result |
 | --- | --- | --- |

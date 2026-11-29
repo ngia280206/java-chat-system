@@ -2,7 +2,7 @@
 
 Prepared for [issue #21](https://github.com/ngia280206/java-chat-system/issues/21). The lecturer coverage review and manual cases are in [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md), covering every Admin 1–9 and User 1–12 item/subitem. No application acceptance result is implied. The course self-assessment form and live email/LLM readiness remain unresolved.
 
-**Execution status, 2026-11-29: PostgreSQL setup, seeds, reference queries and reset reproducibility are NOT EXECUTED.** `psql`, `createdb`, `initdb` and `pg_ctl` were not found; no PostgreSQL service or standard installation was found, localhost:5432 refused TCP, Docker had no engine, and WSL enumeration returned access denied. This session did not install software or connect to another database. See [EXECUTION_LOG.txt](EXECUTION_LOG.txt) for actual preflight and password-check outputs. Expected values below are fixture specifications, not measured SQL results.
+**Database verification passed, 2026-11-29, branch `Test_Matrix`, commit `652cdd3`.** PostgreSQL 16.15 in Ubuntu 24.04 WSL executed installation, both seeds and all reference assertions twice in a private temporary cluster. Dropping/recreating `relay_acceptance` produced byte-identical baseline outputs. Years 2023/2025, January 2024 and the actual runtime message-date range also passed. See [EXECUTION_LOG.txt](EXECUTION_LOG.txt) for captured outputs. Application acceptance remains NOT EXECUTED.
 
 ## Sources and scope
 
@@ -51,7 +51,20 @@ else:
 
 ## Setup, capture and reset
 
-The following commands are **prepared, NOT EXECUTED** here. They explicitly target an isolated local database; never substitute an existing application database. PostgreSQL tools must be installed and on PATH. Authenticate interactively or with a local password file; do not put a real password into the repository or transcript.
+The PowerShell commands below are reusable examples; the actual run used extracted Ubuntu packages `postgresql-16`, `postgresql-client-16`, `libpq5` version `16.15-0ubuntu0.24.04.1` without installing system services or adding project dependencies. Cluster `/var/tmp/relay-acceptance.mZxgGn/data` used UTF-8, locale `C.UTF-8`, timezone UTC and a private Unix socket under that directory, port 55421, user `ky`. TCP listening was disabled. Local trust authentication was confined to the private cluster directory; no production credentials were used. JIT was disabled because the extracted runtime lacked optional LLVM. The server was stopped after verification.
+
+Actual cluster commands (inside Ubuntu WSL; `work` is the temporary directory above, PostgreSQL `bin` on PATH and its extracted library directory on `LD_LIBRARY_PATH`):
+
+```bash
+export PGHOST="$work/socket" PGPORT=55421 PGUSER=ky PGDATABASE=relay_acceptance
+initdb -D "$work/data" --locale=C.UTF-8 -E UTF8 --auth-local=trust --auth-host=reject
+pg_ctl -D "$work/data" -l "$work/server.log" -o "-p 55421 -k $work/socket -c listen_addresses='' -c jit=off" -w start
+# Each build: createdb -T template0 relay_acceptance, then the four psql -f commands below.
+# Between builds: dropdb relay_acceptance. Both baseline outputs were compared with cmp/sha256sum.
+pg_ctl -D "$work/data" -m fast -w stop
+```
+
+Always target an isolated local database; never substitute an existing application database. For the PowerShell examples, PostgreSQL tools must be on PATH. Authenticate interactively or with a local password file; do not record real passwords.
 
 Run from the repository root. `createdb` must succeed; if the name already exists, inspect it before using the separate reset commands below. Installation is `00_install.sql` (which includes scripts 01–15), not a wildcard over all SQL files.
 
@@ -73,15 +86,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Runtime window capture failed' }
 Get-Content (Join-Path $captureDir 'baseline-1.txt')
 ```
 
-The exact independent reference SQL is [acceptance_statistics.sql](../../Database/scripts/tests/acceptance_statistics.sql), including its known-record assertions. **No SQL verification query was actually executed this session.** The script contains no calls to application aggregation functions or views; its temporary reference views query base tables and are rolled back. Defaults are year 2024 and `[2024-01-01T00:00Z, 2025-01-01T00:00Z)`. Example alternate ranges/years:
+The exact executed independent reference SQL is [acceptance_statistics.sql](../../Database/scripts/tests/acceptance_statistics.sql), including its known-record assertions. The script contains no calls to application aggregation functions or views; its temporary reference views query base tables and are rolled back. Defaults are year 2024 and `[2024-01-01T00:00Z, 2025-01-01T00:00Z)`. Alternate years/ranges below were also executed using the WSL connection settings:
 
 ```powershell
 psql @dbArgs -v selected_year=2023 -f Database/scripts/tests/acceptance_statistics.sql
 psql @dbArgs -v selected_year=2025 -f Database/scripts/tests/acceptance_statistics.sql
 # Inclusive UI end date 2024-01-31 becomes exclusive midnight 2024-02-01 UTC.
 psql @dbArgs -v 'from_utc=2024-01-01 00:00:00+00' -v 'until_utc=2024-02-01 00:00:00+00' -f Database/scripts/tests/acceptance_statistics.sql
-# Runtime message interval: choose the execution dates from runtime-window-1.txt,
-# using start midnight UTC and the midnight after its last message.
+# Actual runtime interval used in this verification:
+psql @dbArgs -v 'from_utc=2026-11-29 00:00:00+00' -v 'until_utc=2026-11-30 00:00:00+00' -f Database/scripts/tests/acceptance_statistics.sql
 ```
 
 Reset removes **only the disposable database created above**. Stop any acceptance clients first. No truncate, trigger disabling, clock replacement or schema migration is used. Repeat the complete installation, demo seed and acceptance seed, then compare the captured statistical outputs:
@@ -105,9 +118,9 @@ if ($firstHash -ne $secondHash) { throw 'Baseline outputs differ; inspect both c
 'Baseline statistical outputs are identical'
 ```
 
-This reset comparison deliberately excludes runtime timestamps from statistical output, retaining them in separate raw captures. Run both baselines with the same PostgreSQL/psql version, parameters and formatting. Publish the genuine captures and measured values when PostgreSQL becomes available; do not replace NOT EXECUTED with an expectation.
+This reset comparison deliberately excludes runtime timestamps from statistical output, retaining them in separate captures. Both actual baseline files had SHA-256 `9e40e323b0f01d41db346015ff0feb974194230bf59b99d31ee8e6357a323830`; `cmp` exited 0. Reuse the same PostgreSQL/psql version, parameters and formatting for byte comparison.
 
-## Fixture and expected values (not measured)
+## Fixture values confirmed by PostgreSQL
 
 Historical registrations are new records because `users_guard` forbids changing `created_at`. Demo account registrations, their existing three APP_OPENs/four logins, and all service-generated conversation/member/message/report/decision timestamps remain runtime. As agreed during this task, triggers stay enabled and runtime message timestamps are an explicit exception to fixed timestamps. Thus the historical statistics and lifetime counts are deterministic, but a complete byte-identical database or historical chat chronology is not provided.
 
@@ -145,11 +158,11 @@ Added private messages: Ada→Ben twice, Ben→Ada once, Ada→Cora once, Cora�
 
 The unchanged demo adds four messages: Alex/Sophia each send privately, Alex/Marcus each send in its group. Their lifetime `(opens, people, groups)` are Alex `(1,1,1)`, Sophia `(1,1,0)`, Marcus `(1,0,1)`, Sarah/Admin `(0,0,0)`.
 
-Expected full database totals: **11 users, 6 friendship edges, 9 conversations (5 private/4 groups), 16 messages, 30 activity rows (14 APP_OPEN/16 MESSAGE_SENT), 9 login rows, 3 spam reports**. Two reports remain PENDING (demo and Ada reporting Ben); one is DISMISSED (Ada reporting Cora, decision by relay.admin). Five fixed login records belong to Ada twice and Ben/Cora/Eva once; login rows are not interchangeable with APP_OPEN events.
+Measured full database totals: **11 users, 6 friendship edges, 9 conversations, 16 messages, 30 activity rows, 9 login rows, 3 spam reports**. The seed defines 5 private/4 group conversations and 14 APP_OPEN/16 MESSAGE_SENT rows. Two reports were PENDING (demo and Ada reporting Ben); one was DISMISSED (Ada reporting Cora, decision by relay.admin). Five fixed login records belong to Ada twice and Ben/Cora/Eva once; login rows are not interchangeable with APP_OPEN events.
 
 The default historical range contains no messages: all message timestamps are runtime. Run a range covering the captured execution dates to exercise date-filtered chat counts; compare against the lifetime table if that range includes every message. In 2024, activity-only rows are Ada/Ben/Cora/Dan with openings `(4,2,2,1)` and zero chats. Eva's 2024 login does not make her active under the chosen activity definition.
 
-## Expected filtering and sorting (not measured)
+## Filtering and sorting confirmed by PostgreSQL
 
 Reference name search uses a literal, case-insensitive display-name substring. The supplied constants have no surrounding whitespace; trim user-entered filters before applying the same rule, as the mock does. `%` and `_` have no wildcard meaning. SQL examples filter `Acceptance` to make the fixture subset explicit. `COR` selects only Cora; a nonexistent substring selects nobody. Do not silently filter by username when comparing a display-name filter.
 
@@ -185,7 +198,7 @@ Within default registration results, name order is Ben, Cora, Dan, Eva; newest i
 - Admin 8 explicitly requires users **with activity**, so the acceptance list excludes inactive users; the mock currently fails to apply that predicate in source. What constitutes activity is still a convention: this reference uses openings or sends, not login-only records. All-users/lifetime output is diagnostic only. Admin 9 explicitly counts people opening the app; message-only events do not qualify. A8c does not name a single activity metric: the script exercises comparisons on each of the three metrics and leaves any requested combined measure unresolved.
 - Service functions are used for conversation creation, messages, reports and moderation. Fixed historical users, friendships, APP_OPENs and login records use direct inserts because the helpers have no historical timestamp arguments. All checks/triggers remain enabled; MESSAGE_SENT is generated only by the message trigger. No session replication override, trigger disabling or clock replacement is used.
 - Runtime dates are intentionally not fixed. Full historical chat-range reproducibility and a completely fixed demo baseline remain unavailable under the existing schema. Rebuilding is intended to reproduce **historical chart and lifetime count outputs**, not runtime timestamps. Run after 2025 so live demo events cannot enter the historical windows.
-- PostgreSQL syntax, constraints, seed execution, query outputs, regression tests and reset reproducibility remain **NOT EXECUTED** on this machine. The current seed/reference expectations still require real PostgreSQL verification. `Database/scripts/TEST_RESULTS.md` describes older work and is not evidence for this fixture.
+- Installation, seeds, reference assertions and reset reproducibility passed on PostgreSQL 16.15. No SQL fixes were needed. The older general regression/concurrency suites were not rerun for this task; `Database/scripts/TEST_RESULTS.md` is not evidence for this fixture or other PostgreSQL versions.
 - Password payload verification passed, but provisioning these rows is **NOT** proof of successful database-backed User/Admin authentication. No application workflow, real email, live LLM call, offline delivery, encrypted group behavior or cross-client behavior was tested. Those remain in #24/#26/#28/#30/#32.
 
 ## Actual measured results
@@ -195,10 +208,11 @@ Within default registration results, name order is Ben, Cora, Dan, Eva; newest i
 | bcrypt payload / correct password | MATCH (executed) |
 | bcrypt payload / wrong password | REJECTED (executed) |
 | Static source-data audit | Six per-user expectation rows and 2024 monthly expectations match parsed seed records; 12 message calls, 11 fixed openings, 5 new friendship edges (not SQL execution) |
-| PostgreSQL availability | `psql` not recognized; localhost:5432 TCP false |
-| Fresh acceptance database + installation | NOT EXECUTED — PostgreSQL unavailable |
-| Demo and acceptance seeds | NOT EXECUTED — PostgreSQL unavailable |
-| Admin 5–9 reference SQL and expected-value assertions | NOT EXECUTED — PostgreSQL unavailable |
-| Actual statistical query outputs | NOT EXECUTED — no SQL output exists |
-| Recreate database / identical statistics | NOT EXECUTED — PostgreSQL unavailable |
+| PostgreSQL runtime | 16.15, private Ubuntu WSL cluster; no TCP listener; stopped afterward |
+| Fresh acceptance database + installation | PASS, both builds; exit 0 |
+| Demo and acceptance seeds | PASS, both builds; exit 0 |
+| Admin 5–9 reference SQL and expected-value assertions | PASS on both builds and all four alternate runs |
+| Actual statistical query outputs | Captured in EXECUTION_LOG.txt; match the fixture tables above |
+| Recreate database / identical statistics | PASS; byte-identical baseline files, SHA-256 recorded above |
+| Runtime-date activity | 7 active users; Ada/Ben/Cora/Dan chat counts 2/2, 1/1, 1/2, 1/0 (people/groups); Eva/Finn excluded |
 | Application authentication and acceptance | NOT EXECUTED — backend adapter/authenticator absent |
