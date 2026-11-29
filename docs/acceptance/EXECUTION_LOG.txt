@@ -1,0 +1,415 @@
+Issue #21 database verification — 2026-11-29, branch Test_Matrix
+Repository commit: 652cdd327d56d8e2241d110dab358a88824c10df
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1), Ubuntu 24.04 WSL.
+
+Earlier Windows-only preflight was blocked. Elevated local WSL access allowed
+verification without installing system services or changing project dependencies.
+Prior bcrypt payload results remain: DemoPass123!: MATCH; WrongPass123!: REJECTED
+(PyCryptodome 3.23.0; 2b marker normalized to 2a only in the verifier).
+
+Runtime preparation commands executed inside Ubuntu WSL:
+  work=$(mktemp -d /var/tmp/relay-acceptance.XXXXXX)
+  mkdir "$work/packages" "$work/runtime"
+  cd "$work/packages"
+  apt-get download postgresql-16 postgresql-client-16 libpq5
+  for package in *.deb; do dpkg-deb -x "$package" "$work/runtime"; done
+  export PATH="$work/runtime/usr/lib/postgresql/16/bin:$PATH"
+  export LD_LIBRARY_PATH="$work/runtime/usr/lib/x86_64-linux-gnu"
+  export PGHOST="$work/socket" PGPORT=55421 PGUSER=ky PGDATABASE=relay_acceptance
+  export PGCLIENTENCODING=UTF8 LC_ALL=C.UTF-8 TZ=UTC
+  mkdir "$work/socket"
+  initdb -D "$work/data" --locale=C.UTF-8 -E UTF8 --auth-local=trust --auth-host=reject
+  pg_ctl -D "$work/data" -l "$work/server.log" -o "-p 55421 -k $work/socket -c listen_addresses='' -c jit=off" -w start
+  cd /mnt/g/Code/Java/java-chat-system
+Final runtime directory: /var/tmp/relay-acceptance.mZxgGn
+Socket only, no TCP listener. Parent directory created by mktemp with private permissions.
+
+Initial attempt: installation and both seeds succeeded; reference query encountered:
+psql:Database/scripts/tests/acceptance_statistics.sql:62: ERROR:  could not load library "/var/tmp/relay-acceptance.9Bh14L/runtime/usr/lib/postgresql/16/lib/llvmjit.so": libLLVM-17.so.1: cannot open shared object file: No such file or directory
+Cause: optional JIT library required libLLVM-17.so.1, absent from the extracted runtime.
+Resolution: create a fresh cluster with jit=off, then repeat all steps below.
+No acceptance-script, application, schema or trigger changes were needed.
+A first /tmp extraction was also removed between WSL launches; /var/tmp was used instead.
+
+Recorded successful run transcript (package download/library listings omitted):
+waiting for server to start.... done
+server started
+psql (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+UTC
+
+RUN 1: createdb -T template0 relay_acceptance
+RUN 1: psql -X -v ON_ERROR_STOP=1 -f Database/scripts/00_install.sql
+EXIT 0
+REVOKE
+DO
+COMMIT
+RUN 1: psql -X -v ON_ERROR_STOP=1 -f Database/scripts/16_seed_demo.sql
+EXIT 0
+psql:Database/scripts/16_seed_demo.sql:42: NOTICE:  Demo created: 5 accounts, 1 direct conversation, 1 group, 4 messages, 1 pending spam report.
+DO
+COMMIT
+RUN 1: psql -X -v ON_ERROR_STOP=1 -f Database/scripts/17_seed_acceptance.sql
+EXIT 0
+DO
+SET CONSTRAINTS
+COMMIT
+RUN 1: psql -X -v ON_ERROR_STOP=1 -f Database/scripts/tests/acceptance_statistics.sql
+EXIT 0
+psql:Database/scripts/tests/acceptance_statistics.sql:247: NOTICE:  PASS: known-record baseline assertions (database only)
+DO
+ROLLBACK
+RUN 2: dropdb relay_acceptance
+RUN 2: createdb -T template0 relay_acceptance
+RUN 2: psql -X -v ON_ERROR_STOP=1 -f Database/scripts/00_install.sql
+EXIT 0
+REVOKE
+DO
+COMMIT
+RUN 2: psql -X -v ON_ERROR_STOP=1 -f Database/scripts/16_seed_demo.sql
+EXIT 0
+psql:Database/scripts/16_seed_demo.sql:42: NOTICE:  Demo created: 5 accounts, 1 direct conversation, 1 group, 4 messages, 1 pending spam report.
+DO
+COMMIT
+RUN 2: psql -X -v ON_ERROR_STOP=1 -f Database/scripts/17_seed_acceptance.sql
+EXIT 0
+DO
+SET CONSTRAINTS
+COMMIT
+RUN 2: psql -X -v ON_ERROR_STOP=1 -f Database/scripts/tests/acceptance_statistics.sql
+EXIT 0
+psql:Database/scripts/tests/acceptance_statistics.sql:247: NOTICE:  PASS: known-record baseline assertions (database only)
+DO
+ROLLBACK
+Baseline comparison: byte-identical
+9e40e323b0f01d41db346015ff0feb974194230bf59b99d31ee8e6357a323830  /mnt/g/Code/Java/java-chat-system/.gradle/acceptance-verification/baseline-1.txt
+9e40e323b0f01d41db346015ff0feb974194230bf59b99d31ee8e6357a323830  /mnt/g/Code/Java/java-chat-system/.gradle/acceptance-verification/baseline-2.txt
+Alternate year: 2023
+psql:Database/scripts/tests/acceptance_statistics.sql:247: NOTICE:  PASS: known-record baseline assertions (database only)
+DO
+ROLLBACK
+Alternate year: 2025
+psql:Database/scripts/tests/acceptance_statistics.sql:247: NOTICE:  PASS: known-record baseline assertions (database only)
+DO
+ROLLBACK
+January-only range
+psql:Database/scripts/tests/acceptance_statistics.sql:247: NOTICE:  PASS: known-record baseline assertions (database only)
+DO
+ROLLBACK
+Runtime range: [2026-11-29 00:00:00+00, 2026-11-30 00:00:00+00)
+psql:Database/scripts/tests/acceptance_statistics.sql:247: NOTICE:  PASS: known-record baseline assertions (database only)
+DO
+ROLLBACK
+All requested database runs completed
+waiting for server to shut down.... done
+server stopped
+
+Full baseline-1 psql output follows. Baseline-2 was byte-identical, so it is not duplicated.
+Hashes above are of the unmodified raw capture files. Only trailing alignment spaces
+are removed in this log for repository formatting; row contents are unchanged.
+
+Pager usage is off.
+Null display is "(null)".
+BEGIN
+SET
+SELECT 1
+DO
+Acceptance accounts: role/status availability; hash payload is checked separately
+    username    |           email            | system_role | status
+----------------+----------------------------+-------------+--------
+ acc.ada        | acc.ada@example.com        | USER        | ACTIVE
+ acc.ben        | acc.ben@example.com        | USER        | ACTIVE
+ acc.cora       | acc.cora@example.com       | USER        | ACTIVE
+ acc.dan        | acc.dan@example.com        | USER        | ACTIVE
+ acc.eva        | acc.eva@example.com        | USER        | ACTIVE
+ acc.finn       | acc.finn@example.com       | USER        | ACTIVE
+ alex.morgan    | alex.morgan@example.com    | USER        | ACTIVE
+ marcus.johnson | marcus.johnson@example.com | USER        | ACTIVE
+ relay.admin    | admin@relay.example        | ADMIN       | ACTIVE
+ sarah.connor   | sarah.connor@example.com   | USER        | ACTIVE
+ sophia.chen    | sophia.chen@example.com    | USER        | ACTIVE
+(11 rows)
+
+Admin 5: registrations in [from_utc, until_utc), name A-Z
+CREATE VIEW
+ username |    full_name    |       created_at
+----------+-----------------+------------------------
+ acc.ben  | Acceptance Ben  | 2024-01-01 00:00:00+00
+ acc.cora | Acceptance Cora | 2024-03-01 00:00:00+00
+ acc.dan  | Acceptance Dan  | 2024-01-31 23:59:59+00
+ acc.eva  | Acceptance Eva  | 2024-12-31 00:00:00+00
+(4 rows)
+
+Admin 5a/b: literal name substring COR, newest first
+ username |       created_at
+----------+------------------------
+ acc.cora | 2024-03-01 00:00:00+00
+(1 row)
+
+Admin 5a: oldest and newest order
+ ordering |            usernames
+----------+----------------------------------
+ oldest   | acc.ben,acc.dan,acc.cora,acc.eva
+ newest   | acc.eva,acc.cora,acc.dan,acc.ben
+(2 rows)
+
+Admin 6 and 9: twelve UTC months, including zeros
+CREATE VIEW
+CREATE VIEW
+ month | registrations | opening_users
+-------+---------------+---------------
+     1 |             2 |             2
+     2 |             0 |             0
+     3 |             1 |             3
+     4 |             0 |             0
+     5 |             0 |             0
+     6 |             0 |             0
+     7 |             0 |             0
+     8 |             0 |             0
+     9 |             0 |             0
+    10 |             0 |             0
+    11 |             0 |             0
+    12 |             1 |             2
+(12 rows)
+
+Admin 7: direct friends and union of direct plus two-hop friends, excluding self
+CREATE VIEW
+CREATE VIEW
+CREATE VIEW
+    username    | direct_friends | extended_friends
+----------------+----------------+------------------
+ acc.ada        |              2 |                3
+ acc.ben        |              2 |                4
+ acc.cora       |              2 |                4
+ acc.dan        |              3 |                4
+ acc.eva        |              1 |                3
+ acc.finn       |              0 |                0
+ alex.morgan    |              1 |                1
+ marcus.johnson |              0 |                0
+ relay.admin    |              0 |                0
+ sarah.connor   |              0 |                0
+ sophia.chen    |              1 |                1
+(11 rows)
+
+Admin 7a/b/c: fixture name filter, comparison against 2, name A-Z
+ comparison |        usernames
+------------+--------------------------
+ <          | acc.eva,acc.finn
+ =          | acc.ada,acc.ben,acc.cora
+ >          | acc.dan
+(3 rows)
+
+CREATE VIEW
+CREATE VIEW
+CREATE VIEW
+Admin 8 diagnostic: all users, including inactive controls (not the acceptance list)
+    username    | opens | people | groups
+----------------+-------+--------+--------
+ acc.ada        |     4 |      0 |      0
+ acc.ben        |     2 |      0 |      0
+ acc.cora       |     2 |      0 |      0
+ acc.dan        |     1 |      0 |      0
+ acc.eva        |     0 |      0 |      0
+ acc.finn       |     0 |      0 |      0
+ alex.morgan    |     0 |      0 |      0
+ marcus.johnson |     0 |      0 |      0
+ relay.admin    |     0 |      0 |      0
+ sarah.connor   |     0 |      0 |      0
+ sophia.chen    |     0 |      0 |      0
+(11 rows)
+
+CREATE VIEW
+Admin 8 acceptance candidate: only users with activity in the selected range
+ username | opens | people | groups
+----------+-------+--------+--------
+ acc.ada  |     4 |      0 |      0
+ acc.ben  |     2 |      0 |      0
+ acc.cora |     2 |      0 |      0
+ acc.dan  |     1 |      0 |      0
+(4 rows)
+
+Admin 8a/b/c: selected-range active users, Acceptance name filter, each metric compared with 2
+CREATE VIEW
+ metric | comparison |            usernames
+--------+------------+----------------------------------
+ groups | <          | acc.cora,acc.dan,acc.ben,acc.ada
+ groups | =          |
+ groups | >          |
+ opens  | <          | acc.dan
+ opens  | =          | acc.cora,acc.ben
+ opens  | >          | acc.ada
+ people | <          | acc.cora,acc.dan,acc.ben,acc.ada
+ people | =          |
+ people | >          |
+(9 rows)
+
+Admin 8: lifetime controls for runtime messages; fixed counts, variable timestamps
+CREATE VIEW
+    username    | opens | people | groups
+----------------+-------+--------+--------
+ acc.ada        |     6 |      2 |      2
+ acc.ben        |     2 |      1 |      1
+ acc.cora       |     2 |      1 |      2
+ acc.dan        |     1 |      1 |      0
+ acc.eva        |     0 |      0 |      0
+ acc.finn       |     0 |      0 |      0
+ alex.morgan    |     1 |      1 |      1
+ marcus.johnson |     1 |      0 |      1
+ relay.admin    |     0 |      0 |      0
+ sarah.connor   |     0 |      0 |      0
+ sophia.chen    |     1 |      1 |      0
+(11 rows)
+
+Diagnostic lifetime matrix: includes inactive zero controls; not selected-range acceptance
+ metric | comparison |                 usernames
+--------+------------+-------------------------------------------
+ groups | <          | acc.finn,acc.eva,acc.dan,acc.ben
+ groups | =          | acc.cora,acc.ada
+ groups | >          |
+ opens  | <          | acc.finn,acc.eva,acc.dan
+ opens  | =          | acc.cora,acc.ben
+ opens  | >          | acc.ada
+ people | <          | acc.finn,acc.eva,acc.cora,acc.dan,acc.ben
+ people | =          | acc.ada
+ people | >          |
+(9 rows)
+
+Admin 7/8 sorting controls: Acceptance users by name, oldest, newest
+ ordering |                     usernames
+----------+---------------------------------------------------
+ name     | acc.ada,acc.ben,acc.cora,acc.dan,acc.eva,acc.finn
+ oldest   | acc.ada,acc.ben,acc.dan,acc.cora,acc.eva,acc.finn
+ newest   | acc.finn,acc.eva,acc.cora,acc.dan,acc.ben,acc.ada
+(3 rows)
+
+Supporting records
+    object     | rows
+---------------+------
+ activity_logs |   30
+ conversations |    9
+ friendships   |    6
+ login_history |    9
+ messages      |   16
+ spam_reports  |    3
+ users         |   11
+(7 rows)
+
+  status   | count
+-----------+-------
+ PENDING   |     2
+ DISMISSED |     1
+(2 rows)
+
+psql:Database/scripts/tests/acceptance_statistics.sql:247: NOTICE:  PASS: known-record baseline assertions (database only)
+DO
+ROLLBACK
+
+Runtime timestamps, build 1:
+Command: psql -X -P pager=off -c "SELECT min(sent_at) AS first_message_utc,max(sent_at) AS last_message_utc FROM chat.messages;"
+      first_message_utc       |       last_message_utc
+------------------------------+------------------------------
+ 2026-11-29 04:13:10.03362+00 | 2026-11-29 04:13:10.09635+00
+(1 row)
+
+
+Runtime timestamps, build 2:
+Command: psql -X -P pager=off -c "SELECT min(sent_at) AS first_message_utc,max(sent_at) AS last_message_utc FROM chat.messages;"
+      first_message_utc       |       last_message_utc
+------------------------------+-------------------------------
+ 2026-11-29 04:13:10.58946+00 | 2026-11-29 04:13:10.644922+00
+(1 row)
+
+
+Command: psql -X -v ON_ERROR_STOP=1 -v selected_year=2023 -f Database/scripts/tests/acceptance_statistics.sql
+Admin 6 and 9: twelve UTC months, including zeros
+CREATE VIEW
+CREATE VIEW
+ month | registrations | opening_users
+-------+---------------+---------------
+     1 |             0 |             0
+     2 |             0 |             0
+     3 |             0 |             0
+     4 |             0 |             0
+     5 |             0 |             0
+     6 |             0 |             0
+     7 |             0 |             0
+     8 |             0 |             0
+     9 |             0 |             0
+    10 |             0 |             0
+    11 |             0 |             0
+    12 |             1 |             1
+(12 rows)
+
+Result: exit 0; PASS notice and ROLLBACK (see successful transcript).
+
+Command: psql -X -v ON_ERROR_STOP=1 -v selected_year=2025 -f Database/scripts/tests/acceptance_statistics.sql
+Admin 6 and 9: twelve UTC months, including zeros
+CREATE VIEW
+CREATE VIEW
+ month | registrations | opening_users
+-------+---------------+---------------
+     1 |             1 |             1
+     2 |             0 |             0
+     3 |             0 |             0
+     4 |             0 |             0
+     5 |             0 |             0
+     6 |             0 |             0
+     7 |             0 |             0
+     8 |             0 |             0
+     9 |             0 |             0
+    10 |             0 |             0
+    11 |             0 |             0
+    12 |             0 |             0
+(12 rows)
+
+Result: exit 0; PASS notice and ROLLBACK (see successful transcript).
+
+Command: psql -X -v ON_ERROR_STOP=1 -v "from_utc=2024-01-01 00:00:00+00" -v "until_utc=2024-02-01 00:00:00+00" -f Database/scripts/tests/acceptance_statistics.sql
+Admin 5: registrations in [from_utc, until_utc), name A-Z
+CREATE VIEW
+ username |   full_name    |       created_at
+----------+----------------+------------------------
+ acc.ben  | Acceptance Ben | 2024-01-01 00:00:00+00
+ acc.dan  | Acceptance Dan | 2024-01-31 23:59:59+00
+(2 rows)
+
+Result: exit 0; PASS notice and ROLLBACK.
+
+Command: psql -X -v ON_ERROR_STOP=1 -v "from_utc=2026-11-29 00:00:00+00" -v "until_utc=2026-11-30 00:00:00+00" -f Database/scripts/tests/acceptance_statistics.sql
+Admin 8 acceptance candidate: only users with activity in the selected range
+    username    | opens | people | groups
+----------------+-------+--------+--------
+ acc.ada        |     0 |      2 |      2
+ acc.ben        |     0 |      1 |      1
+ acc.cora       |     0 |      1 |      2
+ acc.dan        |     0 |      1 |      0
+ alex.morgan    |     1 |      1 |      1
+ marcus.johnson |     1 |      0 |      1
+ sophia.chen    |     1 |      1 |      0
+(7 rows)
+
+Admin 8a/b/c: selected-range active users, Acceptance name filter, each metric compared with 2
+CREATE VIEW
+ metric | comparison |            usernames
+--------+------------+----------------------------------
+ groups | <          | acc.dan,acc.ben
+ groups | =          | acc.cora,acc.ada
+ groups | >          |
+ opens  | <          | acc.cora,acc.dan,acc.ben,acc.ada
+ opens  | =          |
+ opens  | >          |
+ people | <          | acc.cora,acc.dan,acc.ben
+ people | =          | acc.ada
+ people | >          |
+(9 rows)
+
+Result: exit 0; PASS notice and ROLLBACK.
+This runtime-range output was checked against the known sent-message records:
+Ada private Ben/Cora and G1/G2; Ben private Ada and G1;
+Cora private Ada and G1/G2; Dan private Eva, no group sends.
+
+Cleanup command executed: pg_ctl -D "$work/data" -m fast -w stop
+Actual output: server stopped (see successful transcript).
+The temporary runtime/data directory was retained outside the repository; no service was installed.
+Every application acceptance case, Java database-backed authentication, email, LLM,
+encryption and cross-client delivery remain NOT EXECUTED by this task.
