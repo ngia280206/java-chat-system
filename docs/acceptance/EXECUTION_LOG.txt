@@ -1,0 +1,71 @@
+V2-02 local preflight, 2026-11-29 (client date), repository baseline a5ef6ff.
+These are actual observed outputs, not SQL results.
+
+Command: python bcrypt_check against hash extracted from 16_seed_demo.sql
+Verifier: already installed PyCryptodome 3.23.0; 2b marker normalized to 2a in memory.
+DemoPass123!: MATCH
+WrongPass123!: REJECTED
+
+Command: psql --version
+psql: The term 'psql' is not recognized as a name of a cmdlet, function, script file, or executable program.
+
+Command: Get-Command psql,createdb,initdb,pg_ctl -ErrorAction SilentlyContinue
+No tools returned.
+
+Command: Test-Path 'C:/Program Files/PostgreSQL'
+False
+
+Command: Get-Service '*postgres*' -ErrorAction SilentlyContinue
+No services returned.
+
+Command: Test-NetConnection -ComputerName 127.0.0.1 -Port 5432 -WarningAction SilentlyContinue | Select-Object ComputerName,RemotePort,TcpTestSucceeded
+ComputerName RemotePort TcpTestSucceeded
+------------ ---------- ----------------
+127.0.0.1          5432            False
+
+Command: docker ps --format '{{.Names}} {{.Image}} {{.Ports}}'
+WARNING: Error loading config file: open C:\Users\User\.docker\config.json: Access is denied.
+error during connect: in the default daemon configuration on Windows, the docker client must be run with elevated privileges to connect: Get "http://%2F%2F.%2Fpipe%2Fdocker_engine/v1.51/containers/json": open //./pipe/docker_engine: The system cannot find the file specified.
+
+Command: wsl --list --quiet
+Access is denied.
+Error code: Wsl/EnumerateDistros/Service/E_ACCESSDENIED
+(Decoded from the command's UTF-16 console output.)
+
+Database creation: NOT EXECUTED
+00_install.sql: NOT EXECUTED
+16_seed_demo.sql: NOT EXECUTED
+17_seed_acceptance.sql: NOT EXECUTED
+tests/acceptance_statistics.sql: NOT EXECUTED
+Database recreation/statistical output comparison: NOT EXECUTED
+Blocker: no usable local PostgreSQL runtime/client in this session.
+No statistical PostgreSQL output was generated or invented.
+
+Command: Python standard-library source-data audit of the seed and reference expectations
+Static fixture audit: 6 per-user expectation rows match parsed seed records
+Static fixture audit: 2024 monthly registration/opening expectations match parsed timestamps
+Static fixture audit: 12 added message calls, 11 fixed openings, 5 added friendship edges
+This is a source-data audit, NOT PostgreSQL execution.
+
+Command: git -c safe.directory=G:/Code/Java/java-chat-system diff --no-index --check -- /dev/null <each new file>
+No whitespace errors. Git emitted LF-to-CRLF conversion warnings for the four new files.
+
+Lecturer coverage review, 2026-11-29 (source/document checks only):
+Python/PyMuPDF comparison:
+Lecturer PDFs extracted text identical: True
+
+Python matrix-ID and document audit:
+Coverage audit: all 64 top-level/subrequirement IDs present exactly once (31 Admin, 33 User).
+PDF comparison: extracted requirement text identical.
+Changed document/script UTF-8 and whitespace checks passed.
+
+Python source-data audit of new selected-range reference expectations:
+Static audit: all 9 selected-range filter/sort expectations match parsed 2024 fixture openings.
+Inactive Eva/Finn excluded from all range comparisons; no PostgreSQL execution.
+
+Get-Command psql,createdb,pg_ctl -ErrorAction SilentlyContinue:
+No tools returned during review.
+
+No application or database schema files were changed by this review.
+SQL syntax/runtime, seed loading, baseline reset and every application case remain NOT EXECUTED.
+Static peer review found no concrete SQL defect; this is not runtime verification.
