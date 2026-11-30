@@ -7,6 +7,7 @@ public class ApiRequest {
     private final String type;
     private final String token;
     private final Map<String, Object> payload;
+    @java.beans.ConstructorProperties({"requestId", "type", "token", "payload"})
     public ApiRequest(String requestId, String type, String token, Map<String, Object> payload) {
         this.requestId = requestId;
         this.type = type;

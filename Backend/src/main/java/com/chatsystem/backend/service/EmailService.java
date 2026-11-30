@@ -1,6 +1,8 @@
 package com.chatsystem.backend.service;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import jakarta.mail.Message;
@@ -12,8 +14,11 @@ import jakarta.mail.internet.MimeMessage;
 
 public class EmailService {
     private final Properties mailConfig;
-    public EmailService(Properties mailConfig) {
-        this.mailConfig = mailConfig;
+    public EmailService(String mailConfigFilePath) throws IOException {
+        this.mailConfig = new Properties();
+        try (var input = Files.newInputStream(Path.of(mailConfigFilePath))) {
+            this.mailConfig.load(input);
+        }
     }
 
     public void sendResetPassword(String email, String generatedPassword) throws IOException {
