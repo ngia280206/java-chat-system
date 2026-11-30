@@ -29,8 +29,9 @@ public final class ChatHomeController {
 
     @FXML private void initialize() {
         filtered = new FilteredList<>(chat.getConversations());
+        conversationList.setPlaceholder(new Label("No conversations to show."));
         conversationList.setItems(filtered);
-        conversationList.setCellFactory(ignored -> new ConversationCell());
+        conversationList.setCellFactory(ignored -> new ConversationCell(chat));
         conversationSearchField.textProperty().addListener((o, a, text) -> refreshFilter());
         refreshFilter();
         conversationList.setOnMouseClicked(event -> openSelectedConversation());
@@ -52,7 +53,7 @@ public final class ChatHomeController {
     @FXML private void filterGroups() { filterMode = FilterMode.GROUPS; refreshFilter(); }
     private void refreshFilter() {
         String query = conversationSearchField.getText() == null ? "" : conversationSearchField.getText().strip().toLowerCase(Locale.ROOT);
-        filtered.setPredicate(c -> (query.isEmpty() || c.getName().toLowerCase(Locale.ROOT).contains(query)
+        filtered.setPredicate(c -> (query.isEmpty() || chat.titleOf(c).toLowerCase(Locale.ROOT).contains(query)
                 || c.getLastMessagePreview().toLowerCase(Locale.ROOT).contains(query))
                 && (filterMode == FilterMode.ALL || filterMode == FilterMode.UNREAD && chat.isUnread(c.getId())
                 || filterMode == FilterMode.GROUPS && c.getType() == ConversationType.GROUP));

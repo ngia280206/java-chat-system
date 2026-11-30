@@ -10,6 +10,7 @@ import com.chatsystem.backend.model.UserAccount;
 import com.chatsystem.backend.repository.UserRepository;
 
 public class SessionService {
+    private final java.time.Clock clock;
     private final UserRepository userRepository;
     private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
     private final SecureRandom secureRandom = new SecureRandom();
@@ -29,11 +30,15 @@ public class SessionService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
     }
     public SessionService(UserRepository userRepository) {
+        this(userRepository, java.time.Clock.systemUTC());
+    }
+    SessionService(UserRepository userRepository, java.time.Clock clock) {
+        this.clock = clock;
         this.userRepository = userRepository;
     }
     public String createSessionToken(long userId) {
         String sessionToken = generateSessionToken();
-        Instant expiresAt = Instant.now().plusSeconds(3600); // 1 hour expiration
+        Instant expiresAt = clock.instant().plusSeconds(3600); // 1 hour expiration
         sessions.put(sessionToken, new Session(userId, expiresAt));
         return sessionToken;
     }
@@ -42,7 +47,7 @@ public class SessionService {
             return null;
         }
         Session session = sessions.get(sessionToken);
-        if (session == null || session.expiresAt.isBefore(Instant.now())) {
+        if (session == null || !session.expiresAt.isAfter(clock.instant())) {
             sessions.remove(sessionToken);
             return null;
         }

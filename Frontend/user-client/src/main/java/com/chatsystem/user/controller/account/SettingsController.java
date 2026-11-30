@@ -3,6 +3,7 @@ package com.chatsystem.user.controller.account;
 import com.chatsystem.shared.service.*;
 import com.chatsystem.user.navigation.*;
 import com.chatsystem.user.ui.DisabledControlSupport;
+import com.chatsystem.shared.ui.AccountTasks;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.StackPane;
@@ -56,6 +57,9 @@ public final class SettingsController {
 
     @FXML
     private void logout() {
-        auth.logout();
+        AccountTasks.run(accountFeedbackLabel, "Signing out…", () -> {
+            auth.logout();
+            return true;
+        }, ignored -> {});
     }
 }

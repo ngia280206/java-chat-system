@@ -97,4 +97,37 @@ public class UserRepository {
             return rowsAffected > 0;
         }
     }
+
+    public boolean changePasswordHash(long userId, String previousHash, String nextHash) throws SQLException {
+        String sql = "UPDATE chat.users SET password_hash=? WHERE user_id=? AND password_hash=? AND status='ACTIVE'";
+        try (var connection = connectionFactory.getConnection(); var update = connection.prepareStatement(sql)) {
+            update.setString(1, nextHash);
+            update.setLong(2, userId);
+            update.setString(3, previousHash);
+            return update.executeUpdate() == 1;
+        }
+    }
+
+    @FunctionalInterface
+    public interface ResetDelivery {
+        void send() throws java.io.IOException;
+    }
+
+    /** The row lock serializes resets; a delivery error rolls back the new credential. */
+    public void resetPassword(long userId, String hash, ResetDelivery delivery) throws SQLException, java.io.IOException {
+        try (Connection connection = connectionFactory.getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE chat.users SET password_hash = ? WHERE user_id = ? AND status = 'ACTIVE'")) {
+                update.setString(1, hash);
+                update.setLong(2, userId);
+                if (update.executeUpdate() != 1) throw new SQLException("Account is unavailable");
+                delivery.send();
+                connection.commit();
+            } catch (SQLException | java.io.IOException | RuntimeException failure) {
+                connection.rollback();
+                throw failure;
+            }
+        }
+    }
 }

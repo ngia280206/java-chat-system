@@ -15,7 +15,7 @@ class AccountWorkflowControllerTest extends JavaFxTestSupport {
     @Test
     void profileSettingsPasswordAndLogoutUseSharedSessionState() throws Exception {
         onFx(() -> {
-            var c = new UserApplicationContext();
+            var c = com.chatsystem.user.TestContexts.create();
             c.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false);
             var s = new Stage();
             try {
@@ -54,7 +54,7 @@ class AccountWorkflowControllerTest extends JavaFxTestSupport {
     }
 
     private static void click(Stage s, String id) {
-        control(s, id, Button.class).fire();
+        fireAndAwait(control(s, id, Button.class));
     }
 
     private static TextInputControl text(Stage s, String id) {

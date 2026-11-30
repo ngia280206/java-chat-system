@@ -24,6 +24,7 @@ public class AuthHandler {
         }
         var payload = request.getPayload();
         switch (type) {
+            case "ADMIN_LOGIN":
             case "LOGIN":
                 if (payload == null
                         || !(payload.get("email") instanceof String email)
@@ -34,7 +35,7 @@ public class AuthHandler {
                             "Cần nhập email và mật khẩu.");
                 }
                 try {
-                    LoginResult loginResult = authService.login(email, password);
+                    LoginResult loginResult = authService.login(email, password, type.equals("ADMIN_LOGIN"));
                     return new ApiResponse(requestId, true, loginResult.toMap(), null, null);
                 } catch (Exception e) {
                     return new ApiResponse(requestId, false, null, "LOGIN_FAILED", e.getMessage());
@@ -65,6 +66,9 @@ public class AuthHandler {
                 try {
                     UserAccount user = authService.register(displayName, regEmail, regPassword, confirmPassword, termsAccepted);
                     return new ApiResponse(requestId, true, UserInfo.from(user).toMap(), null, null);
+                } catch (java.sql.SQLException e) {
+                    if ("23505".equals(e.getSQLState())) return new ApiResponse(requestId, false, null, "ACCOUNT_EXISTS", "Email or username already exists.");
+                    return new ApiResponse(requestId, false, null, "REGISTER_FAILED", "Could not create the account.");
                 } catch (Exception e) {
                     return new ApiResponse(requestId, false, null, "REGISTER_FAILED", e.getMessage());
                 }

@@ -42,7 +42,7 @@ public final class MessageSearchController {
         conversationScope.setItems(chat.getConversations());
         conversationScope.setConverter(new javafx.util.StringConverter<>() {
             public String toString(com.chatsystem.shared.model.Conversation c) {
-                return c == null ? "All conversations" : (c.getName().isBlank() ? "Direct conversation" : c.getName());
+                return c == null ? "All conversations" : chat.titleOf(c);
             }
 
             public com.chatsystem.shared.model.Conversation fromString(String text) {
@@ -87,7 +87,9 @@ public final class MessageSearchController {
         if (conversation == null) {
             return;
         }
-        navigator.navigate(ViewRequest.conversation(conversation.getType() == com.chatsystem.shared.model.status.ConversationType.GROUP ? UserRoute.CHAT_GROUP : UserRoute.CHAT_PRIVATE, conversation.getId()));
+        UserRoute route = conversation.getType() == com.chatsystem.shared.model.status.ConversationType.GROUP
+                ? UserRoute.CHAT_GROUP : UserRoute.CHAT_PRIVATE;
+        navigator.openMessage(route, conversation.getId(), message.getId());
     }
 
     @FXML

@@ -23,6 +23,7 @@ public final class UserNavigator {
     private final FxmlViewLoader views;
     private final ReadOnlyObjectWrapper<ViewRequest> currentRequest = new ReadOnlyObjectWrapper<>();
     private Parent shell;
+    private ChatConversationController visibleChat;
     private UserShellController shellController;
     private Stage assistantStage;
     private String passwordResetEmail = "";
@@ -80,7 +81,13 @@ public final class UserNavigator {
         navigate(ViewRequest.of(UserRoute.LOGIN));
     }
 
+    public void openMessage(UserRoute route, long conversationId, long messageId) {
+        navigate(ViewRequest.conversation(route, conversationId));
+        if (visibleChat != null) visibleChat.focusMessage(messageId);
+    }
+
     public void navigate(ViewRequest request) {
+        visibleChat = null;
         Objects.requireNonNull(request);
         var profile = request.route().profile();
         if (profile != UserRoute.WindowProfile.AUTH && !context.session().isAuthenticated()) {
@@ -172,8 +179,10 @@ public final class UserNavigator {
         if (viewPath != null) {
             var loaded = views.load("/fxml/views/" + viewPath + ".fxml");
             long id = request.entityId().map(ViewRequest.EntityId::value).orElse(0L);
-            if (loaded.controller() instanceof ChatPrivateController controller) controller.present(id);
-            if (loaded.controller() instanceof ChatGroupController controller) controller.present(id);
+            if (loaded.controller() instanceof ChatConversationController controller) {
+                visibleChat = controller;
+                controller.present(id);
+            }
             if (loaded.controller() instanceof MessageSearchController controller) controller.present(id);
             if (loaded.controller() instanceof com.chatsystem.user.controller.group.GroupDetailsController controller) controller.present(id);
             if (loaded.controller() instanceof com.chatsystem.user.controller.report.ReportDetailController controller) controller.present(id);

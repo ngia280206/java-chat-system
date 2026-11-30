@@ -112,7 +112,7 @@ class GroupWorkflowControllerTest extends JavaFxTestSupport {
 
     private void workflow(Action action) throws Exception {
         onFx(() -> {
-            var c = new UserApplicationContext();
+            var c = com.chatsystem.user.TestContexts.create();
             c.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false);
             var s = new Stage();
             try {

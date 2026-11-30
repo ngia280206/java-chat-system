@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ModerationWorkflowControllerTest extends JavaFxTestSupport {
     @Test void queueSearchFilterSortAndTypedDetailUseLiveReports() throws Exception {
-        onFx(() -> { var context=new AdminApplicationContext(); var stage=new Stage(); try {
+        onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var stage=new Stage(); try {
             var navigator=new AdminNavigator(stage,context); navigator.start();
             var queue=new ModerationController(context.admin(),navigator);
             queue.setQuery("501"); assertEquals(501,queue.results().get(0).getId());
@@ -25,7 +25,7 @@ class ModerationWorkflowControllerTest extends JavaFxTestSupport {
     }
 
     @Test void cancelAndValidationDoNotMutateWhileDismissOnlyResolvesReport() throws Exception {
-        onFx(() -> { var context=new AdminApplicationContext(); var navigator=new AdminNavigator(new Stage(),context);
+        onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var navigator=new AdminNavigator(new Stage(),context);
             var detail=new WarningDetailController(context.admin(),navigator); detail.present(501);
             assertEquals("Try this promotional offer today",detail.messageText());
             assertFalse(detail.decide(WarningDetailController.Decision.DISMISS,"",true).isSuccess());
@@ -38,12 +38,12 @@ class ModerationWorkflowControllerTest extends JavaFxTestSupport {
     }
 
     @Test void warnDoesNotSanctionAndSuspendLocksWhileAllProjectionsRefresh() throws Exception {
-        onFx(() -> { var warnContext=new AdminApplicationContext(); var warn=new WarningDetailController(warnContext.admin(),new AdminNavigator(new Stage(),warnContext));
+        onFx(() -> { var warnContext=com.chatsystem.admin.TestContexts.create(); var warn=new WarningDetailController(warnContext.admin(),new AdminNavigator(new Stage(),warnContext));
             warnContext.admin().unlockUser(3); warn.present(501); assertTrue(warn.decide(WarningDetailController.Decision.WARN,"send reminder",true).isSuccess());
             assertEquals(UserStatus.ACTIVE,warnContext.admin().getUser(3).orElseThrow().getStatus());
             assertTrue(warnContext.admin().getReport(501).orElseThrow().getReviewNotes().startsWith("Warning:"));
 
-            var context=new AdminApplicationContext(); context.admin().unlockUser(3); var navigator=new AdminNavigator(new Stage(),context);
+            var context=com.chatsystem.admin.TestContexts.create(); context.admin().unlockUser(3); var navigator=new AdminNavigator(new Stage(),context);
             var queue=new ModerationController(context.admin(),navigator); queue.setStatus(ReportStatus.PENDING);
             long pending=context.admin().getMetrics().pendingReports(); var detail=new WarningDetailController(context.admin(),navigator); detail.present(501);
             assertTrue(detail.decide(WarningDetailController.Decision.SUSPEND,"repeated abuse",true).isSuccess());
@@ -54,7 +54,7 @@ class ModerationWorkflowControllerTest extends JavaFxTestSupport {
     }
 
     @Test void staleReportFailsSafelyAndGroupContextFiltersQueue() throws Exception {
-        onFx(() -> { var context=new AdminApplicationContext(); var navigator=new AdminNavigator(new Stage(),context);
+        onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var navigator=new AdminNavigator(new Stage(),context);
             navigator.showModerationForGroup(20); var queue=new ModerationController(context.admin(),navigator);
             assertTrue(queue.results().stream().allMatch(r->context.store().getMessages().stream().anyMatch(m->m.getId()==r.getMessageId()&&m.getConversationId()==20)));
             var detail=new WarningDetailController(context.admin(),navigator); detail.present(501); assertTrue(context.admin().dismissReport(501,"resolved elsewhere").isSuccess());
@@ -63,7 +63,7 @@ class ModerationWorkflowControllerTest extends JavaFxTestSupport {
     }
 
     @Test void loadedDetailReactsToExternalResolutionAndDisplaysRecordedDecision() throws Exception {
-        onFx(() -> { var context=new AdminApplicationContext(); var stage=new Stage(); try { var navigator=new AdminNavigator(stage,context); var loaded=new FxmlViewLoader(context,navigator).load("/fxml/views/warning-detail.fxml"); var controller=(WarningDetailController)loaded.controller(); controller.present(501);
+        onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var stage=new Stage(); try { var navigator=new AdminNavigator(stage,context); var loaded=new FxmlViewLoader(context,navigator).load("/fxml/views/warning-detail.fxml"); var controller=(WarningDetailController)loaded.controller(); controller.present(501);
             var status=(Label)loaded.root().lookup("#statusLabel"); var notes=(TextArea)loaded.root().lookup("#notesArea"); var warn=(Button)loaded.root().lookup("#warnButton");
             assertEquals("PENDING",status.getText()); assertTrue(context.admin().warnUser(501,"external decision").isSuccess());
             assertEquals("REVIEWED",status.getText()); assertEquals("Warning: external decision",notes.getText()); assertFalse(notes.isEditable()); assertTrue(warn.isDisabled());
@@ -72,7 +72,7 @@ class ModerationWorkflowControllerTest extends JavaFxTestSupport {
     }
 
     @Test void loadedQueueRendersDarkStructuredColumns() throws Exception {
-        onFx(() -> { var context=new AdminApplicationContext(); var stage=new Stage(); try { var navigator=new AdminNavigator(stage,context); var loaded=new FxmlViewLoader(context,navigator).load("/fxml/views/moderation.fxml"); var scene=new Scene(loaded.root(),1240,800); scene.getStylesheets().add(new FxmlViewLoader(context,navigator).resource("/css/dark.css").toExternalForm()); stage.setScene(scene); stage.show(); loaded.root().applyCss(); loaded.root().layout();
+        onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var stage=new Stage(); try { var navigator=new AdminNavigator(stage,context); var loaded=new FxmlViewLoader(context,navigator).load("/fxml/views/moderation.fxml"); var scene=new Scene(loaded.root(),1240,800); scene.getStylesheets().add(new FxmlViewLoader(context,navigator).resource("/css/dark.css").toExternalForm()); stage.setScene(scene); stage.show(); loaded.root().applyCss(); loaded.root().layout();
             var list=(ListView<?>)loaded.root().lookup("#caseList"); assertNotNull(loaded.root().lookup("#contextHeading")); assertFalse(list.lookupAll(".list-cell").isEmpty());
             var populated=list.lookupAll(".list-cell").stream().filter(n->n instanceof ListCell<?> cell&&cell.getGraphic()!=null).findFirst().orElseThrow();
             assertTrue(((javafx.scene.layout.HBox)((ListCell<?>)populated).getGraphic()).getChildren().size()>=7);

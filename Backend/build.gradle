@@ -1,5 +1,5 @@
 plugins {
-    id 'java'
+    id 'application'
 }
 
 java {
@@ -27,7 +27,10 @@ tasks.withType(Test).configureEach {
     }
 }
 tasks.register('testConnection', JavaExec) {
+    workingDir rootProject.projectDir
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.chatsystem.backend.repository.TestConnection'
 }
+application { mainClass = 'com.chatsystem.backend.BackendMain' }
+tasks.named('run', JavaExec) { workingDir rootProject.projectDir }

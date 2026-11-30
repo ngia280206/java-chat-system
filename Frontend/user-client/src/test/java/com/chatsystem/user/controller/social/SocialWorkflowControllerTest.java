@@ -50,7 +50,7 @@ class SocialWorkflowControllerTest extends JavaFxTestSupport {
     }); }
 
     private void workflow(WorkflowAction action) throws Exception { onFx(() -> {
-        var context = new UserApplicationContext(); context.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false);
+        var context = com.chatsystem.user.TestContexts.create(); context.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false);
         var stage = new Stage(); try { var navigator = new UserNavigator(stage, context); navigator.start(); action.run(context, stage, navigator); }
         finally { Window.getWindows().stream().filter(window -> window != stage).toList().forEach(Window::hide); stage.close(); }
     }); }

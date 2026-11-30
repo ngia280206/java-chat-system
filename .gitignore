@@ -29,3 +29,8 @@ gradle-app.setting
 
 /Frontend/**/bin/
 /Backend/IMPLEMENTATION_CHECKLIST.md
+
+/Backend/config/*.properties
+/Frontend/config/*.properties
+/docs/acceptance/V2-03.md
+/docs/acceptance/V2-17-dot-1.webp

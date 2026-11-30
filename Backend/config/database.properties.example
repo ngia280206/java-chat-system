@@ -1,0 +1,3 @@
+db.url=jdbc:postgresql://localhost:5432/relay_chat
+db.username=relay_app
+db.password=replace_me

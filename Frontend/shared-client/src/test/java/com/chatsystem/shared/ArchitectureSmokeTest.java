@@ -57,7 +57,7 @@ class ArchitectureSmokeTest {
                     .getCodeSource().getLocation().toURI());
             for (Path start : new Path[]{classes, Path.of(System.getProperty("user.dir"))}) {
                 for (Path candidate = start.toAbsolutePath(); candidate != null; candidate = candidate.getParent()) {
-                    if (Files.isRegularFile(candidate.resolve("Frontend/settings.gradle"))
+                    if (Files.isRegularFile(candidate.resolve("settings.gradle"))
                             && Files.isDirectory(candidate.resolve("docs/UI_design/Materials"))) {
                         return candidate;
                     }
