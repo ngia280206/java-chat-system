@@ -9,6 +9,8 @@ import java.util.Objects;
 /** UI domain state. Domain mutations are called by services, never controllers. */
 public final class UserAccount {
     private final long id;
+    private final String systemRole;
+    public String getSystemRole() { return systemRole; }
     private final ReadOnlyStringWrapper email = new ReadOnlyStringWrapper(this, "email");
     private final Instant createdAt;
     private final ReadOnlyStringWrapper displayName = new ReadOnlyStringWrapper(this, "displayName");
@@ -25,6 +27,12 @@ public final class UserAccount {
 
     public UserAccount(long id, String email, String displayName, String username,
                        String bio, UserStatus status, Instant createdAt) {
+        this(id, email, displayName, username, bio, status, createdAt, "USER");
+    }
+
+    public UserAccount(long id, String email, String displayName, String username,
+                       String bio, UserStatus status, Instant createdAt, String systemRole) {
+        this.systemRole = Objects.requireNonNull(systemRole);
         this.id = id;
         this.email.set(Objects.requireNonNull(email));
         this.createdAt = Objects.requireNonNull(createdAt);

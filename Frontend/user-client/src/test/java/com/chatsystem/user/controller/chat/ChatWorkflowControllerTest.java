@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ChatWorkflowControllerTest extends JavaFxTestSupport {
     private record Workflow(UserApplicationContext context, Stage stage, UserNavigator navigator) implements AutoCloseable {
         static Workflow open() {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             assertTrue(context.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false).isSuccess());
             var stage = new Stage();
             var navigator = new UserNavigator(stage, context);
@@ -148,6 +148,8 @@ class ChatWorkflowControllerTest extends JavaFxTestSupport {
             @SuppressWarnings("unchecked") ListView<com.chatsystem.shared.model.Message> results = w.control("resultList", ListView.class);
             assertFalse(results.getItems().isEmpty()); results.getSelectionModel().selectFirst(); w.click("openResultButton");
             assertEquals(UserRoute.CHAT_GROUP, w.navigator.currentRequest().route());
+            assertEquals(results.getSelectionModel().getSelectedItem(),
+                    w.control("messageList", ListView.class).getSelectionModel().getSelectedItem());
         }});
     }
 

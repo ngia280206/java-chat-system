@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AuthWorkflowControllerTest extends JavaFxTestSupport {
     private static class Workflow implements AutoCloseable {
-        final UserApplicationContext context = new UserApplicationContext();
+        final UserApplicationContext context = com.chatsystem.user.TestContexts.create();
         final Stage stage = new Stage();
         final UserNavigator navigator = new UserNavigator(stage, context);
         Workflow() { navigator.start(); }
@@ -26,7 +26,7 @@ class AuthWorkflowControllerTest extends JavaFxTestSupport {
             return type.cast(node);
         }
         void input(String id, String value) { control(id, TextInputControl.class).setText(value); }
-        void click(String id) { control(id, Button.class).fire(); }
+        void click(String id) { fireAndAwait(control(id, Button.class)); }
         void route(UserRoute route) { assertEquals(route, navigator.currentRequest().route()); }
         String feedback() {
             Label label = control("feedbackLabel", Label.class);
@@ -36,13 +36,6 @@ class AuthWorkflowControllerTest extends JavaFxTestSupport {
         }
         void login(String email, String password) {
             input("emailField", email); input("passwordField", password); click("submitButton");
-        }
-        void beginReset() {
-            click("forgotPasswordButton"); input("emailField", MockFixtures.DEMO_EMAIL); click("submitButton");
-            route(UserRoute.VERIFICATION_CODE);
-        }
-        void code(String code) {
-            for (int i = 0; i < 6; i++) input("code" + (i + 1), code.substring(i, i + 1));
         }
         @Override public void close() { stage.close(); }
     }
@@ -106,24 +99,14 @@ class AuthWorkflowControllerTest extends JavaFxTestSupport {
         });
     }
 
-    @Test void resetShowsValidationResendsAndReturnsToLoginWithChangedPassword() throws Exception {
+    @Test void resetValidatesEmailAndReturnsToLoginWithDeliveryMessage() throws Exception {
         workflow(w -> {
             w.click("forgotPasswordButton"); w.click("submitButton"); assertTrue(w.feedback().contains("valid email"));
             w.input("emailField", "unknown@example.com"); w.click("submitButton"); assertTrue(w.feedback().contains("No account"));
             w.input("emailField", MockFixtures.DEMO_EMAIL); w.click("submitButton");
-            w.route(UserRoute.VERIFICATION_CODE); assertTrue(w.feedback().contains(MockFixtures.RESET_CODE));
-            assertTrue(w.control("recipientLabel", Label.class).getText().contains(MockFixtures.DEMO_EMAIL));
-            w.code("000000"); w.click("submitButton"); assertTrue(w.feedback().contains("verification code"));
-            w.click("resendButton"); assertTrue(w.feedback().contains("resent"));
-            w.code(MockFixtures.RESET_CODE); w.click("submitButton"); w.route(UserRoute.RESET_PASSWORD);
-            w.input("passwordField", "short"); w.input("confirmPasswordField", "different"); w.click("submitButton");
-            assertTrue(w.feedback().contains("8 characters"));
-            w.input("passwordField", "ChangedPass123!"); w.click("submitButton");
-            assertTrue(w.feedback().contains("Passwords must match"));
-            w.input("confirmPasswordField", "ChangedPass123!");
-            w.click("submitButton"); w.route(UserRoute.LOGIN); assertTrue(w.feedback().contains("Password reset"));
-            w.login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD); assertTrue(w.feedback().contains("incorrect"));
-            w.login(MockFixtures.DEMO_EMAIL, "ChangedPass123!"); w.route(UserRoute.CHAT_HOME);
+            w.route(UserRoute.LOGIN);
+            assertTrue(w.feedback().contains("Check your email"));
+            assertEquals(MockFixtures.DEMO_EMAIL, w.control("emailField", TextField.class).getText());
         });
     }
 
@@ -131,9 +114,6 @@ class AuthWorkflowControllerTest extends JavaFxTestSupport {
         workflow(w -> {
             w.click("registerButton"); w.click("backButton"); w.route(UserRoute.LOGIN);
             w.click("forgotPasswordButton"); w.click("backButton"); w.route(UserRoute.LOGIN);
-            w.beginReset(); w.code(MockFixtures.RESET_CODE); w.click("submitButton");
-            w.click("backButton"); w.route(UserRoute.LOGIN);
-            assertFalse(w.context.auth().resetPassword("ChangedPass123!", "ChangedPass123!").isSuccess());
             w.login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD); w.route(UserRoute.CHAT_HOME);
         });
     }

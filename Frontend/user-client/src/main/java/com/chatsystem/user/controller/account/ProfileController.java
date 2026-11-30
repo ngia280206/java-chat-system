@@ -4,6 +4,7 @@ import com.chatsystem.shared.model.status.ProfileVisibility;
 import com.chatsystem.shared.service.ProfileService;
 import com.chatsystem.shared.session.UserSession;
 import com.chatsystem.user.ui.DisabledControlSupport;
+import com.chatsystem.shared.ui.AccountTasks;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.StackPane;
@@ -36,6 +37,9 @@ public final class ProfileController {
     private void initialize() {
         var u = session.getCurrentUser();
         displayNameField.setText(u.getDisplayName());
+        usernameField.setEditable(false);
+        bioField.setEditable(false);
+        visibilityChoice.setDisable(true);
         usernameField.setText(u.getUsername());
         bioField.setText(u.getBio());
         addressField.setText(u.getAddress());
@@ -56,14 +60,25 @@ public final class ProfileController {
 
     @FXML
     private void save() {
-        var r = profiles.updateProfile(displayNameField.getText(), usernameField.getText(), bioField.getText(), visibilityChoice.getValue(), addressField.getText(), birthPicker.getValue(), genderChoice.getValue());
-        if (r.isSuccess()) {
-            var u = r.value().orElseThrow();
-            profileDisplayNameLabel.setText(u.getDisplayName());
-            profileUsernameLabel.setText("@" + u.getUsername());
-            profileInitialsLabel.setText(initials(u.getDisplayName()));
-        }
-        accountFeedbackLabel.setText(r.isSuccess() ? "Profile saved" : r.errors().get(0).message());
+        var user = session.getCurrentUser();
+        String name = displayNameField.getText();
+        String username = usernameField.getText();
+        String bio = bioField.getText();
+        var visibility = visibilityChoice.getValue();
+        String address = addressField.getText();
+        var birth = birthPicker.getValue();
+        String gender = genderChoice.getValue();
+        AccountTasks.run(accountFeedbackLabel, "Saving profile…",
+                () -> profiles.updateProfile(name, username, bio, visibility, address, birth, gender), r -> {
+            if (r.isSuccess() && user == session.getCurrentUser()) {
+                var saved = r.value().orElseThrow();
+                user.updateProfile(saved.getDisplayName(), saved.getUsername(), saved.getBio());
+                user.updatePersonalDetails(saved.getAddress(), saved.getDateOfBirth(), saved.getGender());
+                profileDisplayNameLabel.setText(saved.getDisplayName());
+                profileInitialsLabel.setText(initials(saved.getDisplayName()));
+            }
+            accountFeedbackLabel.setText(r.isSuccess() ? "Profile saved" : r.errors().get(0).message());
+        });
     }
 
     private static String initials(String name) {

@@ -40,6 +40,15 @@ public final class InMemoryChatService implements ChatService {
     @Override public ReadOnlyObjectProperty<Conversation> selectedConversationProperty() { return selected.getReadOnlyProperty(); }
     @Override public int getUnreadCount() { return unread.get(); }
     @Override public ReadOnlyIntegerProperty unreadCountProperty() { return unread.getReadOnlyProperty(); }
+    @Override public Optional<UserAccount> directPeer(long conversationId) {
+        var conversation = accessibleConversation(conversationId);
+        if (conversation == null || conversation.getType() != ConversationType.DIRECT) return Optional.empty();
+        long self = actor().getId();
+        return store.getMembers().stream()
+                .filter(m -> m.getConversationId() == conversationId && m.getUserId() != self && m.getLeftAt() == null)
+                .flatMap(m -> store.getUsers().stream().filter(u -> u.getId() == m.getUserId())).findFirst();
+    }
+
     @Override public boolean isUnread(long conversationId) {
         UserAccount actor = actor();
         ConversationMember member = actor == null ? null : membership(conversationId, actor.getId());

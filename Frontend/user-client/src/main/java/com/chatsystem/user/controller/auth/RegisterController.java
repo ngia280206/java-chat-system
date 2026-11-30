@@ -4,6 +4,7 @@ import com.chatsystem.shared.service.AuthService;
 import com.chatsystem.user.navigation.UserNavigator;
 import com.chatsystem.user.navigation.UserRoute;
 import com.chatsystem.user.navigation.ViewRequest;
+import com.chatsystem.shared.ui.AccountTasks;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 
@@ -23,10 +24,15 @@ public final class RegisterController {
     }
 
     @FXML private void submit() {
-        var result = auth.register(displayNameField.getText(), emailField.getText(), passwordField.getText(),
-                confirmPasswordField.getText(), termsCheckBox.isSelected());
-        if (result.isSuccess()) navigator.showLogin(result.value().orElseThrow().getEmail(), "Account created. Sign in to start your conversations.");
-        else AuthFeedback.errors(feedbackLabel, result);
+        String name = displayNameField.getText();
+        String email = emailField.getText();
+        String password = passwordField.getText();
+        String confirm = confirmPasswordField.getText();
+        boolean accepted = termsCheckBox.isSelected();
+        AccountTasks.run(feedbackLabel, "Creating account…", () -> auth.register(name, email, password, confirm, accepted), result -> {
+            if (result.isSuccess()) navigator.showLogin(email, "Account created. Sign in to continue.");
+            else AuthFeedback.errors(feedbackLabel, result);
+        });
     }
 
     @FXML private void back() { navigator.navigate(ViewRequest.of(UserRoute.LOGIN)); }

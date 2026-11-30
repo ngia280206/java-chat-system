@@ -14,13 +14,13 @@ import javafx.scene.layout.HBox;
 
 import java.util.Objects;
 
-abstract class ChatConversationController {
+public abstract class ChatConversationController {
     protected final ChatService chat;
     protected final UserNavigator navigator;
     private final UserSession session;
     private final AdminService directory;
     private long conversationId;
-    @FXML private Label conversationTitle;
+    @FXML private Label conversationTitle, presenceLabel;
     @FXML private ListView<Message> messageList;
     @FXML private ListView<Conversation> conversationList;
     @FXML private TextField messageField;
@@ -48,7 +48,7 @@ abstract class ChatConversationController {
         messageField.setOnAction(event -> send());
         if (conversationList != null) {
             conversationList.setItems(chat.getConversations());
-            conversationList.setCellFactory(ignored -> new com.chatsystem.user.ui.cell.ConversationCell());
+            conversationList.setCellFactory(ignored -> new com.chatsystem.user.ui.cell.ConversationCell(chat));
             conversationList.setOnMouseClicked(event -> { if (event.getClickCount() == 2) openConversation(); });
         }
     }
@@ -62,9 +62,22 @@ abstract class ChatConversationController {
         var selected = chat.selectConversation(id);
         if (!selected.isSuccess()) { feedback(selected.errors().get(0).message()); return; }
         Conversation conversation = chat.getSelectedConversation();
-        conversationTitle.setText(conversation.getName().isBlank() ? "Direct conversation" : conversation.getName());
+        conversationTitle.setText(chat.titleOf(conversation));
         messageList.setItems(chat.getMessages(id));
+        if (presenceLabel != null) {
+            presenceLabel.textProperty().unbind();
+            presenceLabel.setText("Presence unavailable");
+            chat.directPeer(id).ifPresent(peer -> presenceLabel.textProperty().bind(
+                    javafx.beans.binding.Bindings.when(peer.onlineProperty()).then("Online").otherwise("Offline")));
+        }
         if (conversationList != null) conversationList.getSelectionModel().select(conversation);
+    }
+
+    public void focusMessage(long messageId) {
+        messageList.getItems().stream().filter(m -> m.getId() == messageId).findFirst().ifPresent(message -> {
+            messageList.getSelectionModel().select(message);
+            messageList.scrollTo(message);
+        });
     }
 
     private void openConversation() {

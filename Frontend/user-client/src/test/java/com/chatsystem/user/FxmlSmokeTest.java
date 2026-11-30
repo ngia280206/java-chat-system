@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class FxmlSmokeTest extends JavaFxTestSupport {
     @Test void allChatDesignsLoadWithExplicitControllers() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             assertTrue(context.auth().login(com.chatsystem.shared.mock.MockFixtures.DEMO_EMAIL,
                     com.chatsystem.shared.mock.MockFixtures.DEMO_PASSWORD, false).isSuccess());
             var stage = new Stage();
@@ -48,7 +48,7 @@ class FxmlSmokeTest extends JavaFxTestSupport {
     }
     @Test void allAuthDesignsLoadWithExplicitControllersAndClasspathTheme() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             var stage = new Stage();
             try {
                 var loader = new FxmlViewLoader(context, new UserNavigator(stage, context));
@@ -67,7 +67,7 @@ class FxmlSmokeTest extends JavaFxTestSupport {
                     assertEquals(1, loaded.root().lookupAll(".auth-brand").size());
                     assertEquals(1, loaded.root().lookupAll(".auth-panel").size());
                     assertFalse(loaded.root().lookup("#submitButton").isDisabled());
-                    ((Button) loaded.root().lookup("#submitButton")).fire();
+                    fireAndAwait((Button) loaded.root().lookup("#submitButton"));
                     loaded.root().applyCss(); loaded.root().layout();
                     Label feedback = (Label) loaded.root().lookup("#feedbackLabel");
                     assertTrue(feedback.getHeight() >= feedback.prefHeight(feedback.getWidth()) - 1,

@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UserReportWorkflowControllerTest extends JavaFxTestSupport {
     @Test void reportSubmissionSearchAndDetailNavigationAreInteractive() throws Exception { onFx(() -> {
-        var context=new UserApplicationContext();context.auth().login(MockFixtures.DEMO_EMAIL,MockFixtures.DEMO_PASSWORD,false);var stage=new Stage();
+        var context=com.chatsystem.user.TestContexts.create();context.auth().login(MockFixtures.DEMO_EMAIL,MockFixtures.DEMO_PASSWORD,false);var stage=new Stage();
         try { var navigator=new UserNavigator(stage,context);navigator.start();navigator.navigate(ViewRequest.of(UserRoute.SPAM_REPORTS));
             ListView<?> list=control(stage,"reportList",ListView.class);assertEquals(2,list.getItems().size());click(stage,"newReportButton");
             Window dialog=Window.getWindows().stream().filter(w->w!=stage&&w.isShowing()).findFirst().orElseThrow();click(dialog,"submitReportButton");assertFalse(label(dialog,"feedbackLabel").getText().isBlank());

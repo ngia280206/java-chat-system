@@ -21,7 +21,7 @@ class AdminNavigatorTest extends JavaFxTestSupport {
         onFx(() -> {
             Stage stage = new Stage();
             try {
-                var navigator = new AdminNavigator(stage, new AdminApplicationContext()); navigator.start();
+                var navigator = new AdminNavigator(stage, com.chatsystem.admin.TestContexts.create()); navigator.start();
                 assertEquals(AdminRoute.DASHBOARD, navigator.currentRequest().route());
                 assertEquals(1480, stage.getScene().getWidth()); assertEquals(920, stage.getScene().getHeight());
                 assertFalse(stage.isResizable()); assertTrue(stage.getScene().getStylesheets().get(0).endsWith("/css/dark.css"));
@@ -38,7 +38,7 @@ class AdminNavigatorTest extends JavaFxTestSupport {
     @Test void missingResourcesNameTheirClasspathPath() throws Exception {
         onFx(() -> {
             Stage stage = new Stage(); try {
-                var loader = new FxmlViewLoader(new AdminApplicationContext(), new AdminNavigator(stage, new AdminApplicationContext()));
+                var loader = new FxmlViewLoader(com.chatsystem.admin.TestContexts.create(), new AdminNavigator(stage, com.chatsystem.admin.TestContexts.create()));
                 assertTrue(assertThrows(IllegalArgumentException.class, () -> loader.load("/fxml/missing.fxml")).getMessage().contains("/fxml/missing.fxml"));
                 assertTrue(assertThrows(IllegalArgumentException.class, () -> loader.resource("/css/missing.css")).getMessage().contains("/css/missing.css"));
             } finally { stage.close(); } return null;

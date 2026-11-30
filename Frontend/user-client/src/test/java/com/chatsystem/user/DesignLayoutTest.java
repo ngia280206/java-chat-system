@@ -17,7 +17,7 @@ class DesignLayoutTest extends JavaFxTestSupport {
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="RELAY_CAPTURE", matches="true")
     void captureReferenceReviewScreens() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext(); var stage = new Stage();
+            var context = com.chatsystem.user.TestContexts.create(); var stage = new Stage();
             try {
                 var nav = new UserNavigator(stage,context);
                 context.auth().login(MockFixtures.DEMO_EMAIL,MockFixtures.DEMO_PASSWORD,false);
@@ -59,7 +59,7 @@ class DesignLayoutTest extends JavaFxTestSupport {
     }
     @Test void pagesKeepReferenceInsetsAndCardSurfaces() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             var stage = new Stage();
             try {
                 var nav = new UserNavigator(stage, context);
@@ -86,7 +86,7 @@ class DesignLayoutTest extends JavaFxTestSupport {
 
     @Test void chatKeepsConversationRailBesideWorkspaceAndComposer() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext(); var stage = new Stage();
+            var context = com.chatsystem.user.TestContexts.create(); var stage = new Stage();
             try {
                 var nav = new UserNavigator(stage, context);
                 context.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false);

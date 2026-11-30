@@ -30,6 +30,19 @@ public abstract class JavaFxTestSupport {
         return task.get(15, TimeUnit.SECONDS);
     }
 
+    protected static void fireAndAwait(javafx.scene.control.Button button) {
+        var root = button.getScene().getRoot();
+        button.fire();
+        if (!root.isDisabled()) return;
+        Object key = new Object();
+        javafx.beans.value.ChangeListener<Boolean> listener = (value, old, disabled) -> {
+            if (!disabled) Platform.runLater(() -> Platform.exitNestedEventLoop(key, null));
+        };
+        root.disableProperty().addListener(listener);
+        try { Platform.enterNestedEventLoop(key); }
+        finally { root.disableProperty().removeListener(listener); }
+    }
+
     protected static void onFx(Runnable action) throws Exception {
         onFx(() -> { action.run(); return null; });
     }

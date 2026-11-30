@@ -37,7 +37,7 @@ class UserNavigatorTest extends JavaFxTestSupport {
     @Test
     void loginStartsAtExactFixedProfileAndAuthenticationOpensChatHome() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             var stage = new Stage();
             try {
                 var navigator = new UserNavigator(stage, context);
@@ -62,7 +62,7 @@ class UserNavigatorTest extends JavaFxTestSupport {
     @Test
     void sidebarRoutesReuseOneShellAndBindLiveIdentityAndSelectedState() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             var stage = new Stage();
             try {
                 var navigator = new UserNavigator(stage, context);
@@ -103,7 +103,7 @@ class UserNavigatorTest extends JavaFxTestSupport {
     @Test
     void aiProfileIsFixedAndKeepsMainShellAndNavigation() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             var stage = new Stage();
             var navigator = new UserNavigator(stage, context);
             try {
@@ -130,7 +130,7 @@ class UserNavigatorTest extends JavaFxTestSupport {
     @Test
     void authenticationRoutesPreserveTheInProgressResetSession() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             Stage stage = new Stage();
             try {
                 var navigator = new UserNavigator(stage, context);
@@ -155,7 +155,7 @@ class UserNavigatorTest extends JavaFxTestSupport {
     @Test
     void detailRoutesKeepTypedRequestsAndSelectTheirSidebarSection() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             Stage stage = new Stage();
             try {
                 var navigator = new UserNavigator(stage, context);
@@ -186,7 +186,7 @@ class UserNavigatorTest extends JavaFxTestSupport {
     @Test
     void missingFxmlAndCssReportTheRequestedClasspathPath() throws Exception {
         onFx(() -> {
-            var context = new UserApplicationContext();
+            var context = com.chatsystem.user.TestContexts.create();
             var stage = new Stage();
             try {
                 var navigator = new UserNavigator(stage, context);

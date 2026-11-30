@@ -11,13 +11,15 @@ java {
 
 javafx {
     version = '17.0.2'
-    modules = ['javafx.base']
+    modules = ['javafx.controls']
     configuration = 'api'
 }
 
 dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.20.1'
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.20.1'
 }
 
 tasks.withType(Test).configureEach {

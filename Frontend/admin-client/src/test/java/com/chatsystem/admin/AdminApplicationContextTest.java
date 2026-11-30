@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AdminApplicationContextTest {
     @Test void contextsArePreauthenticatedAndIndependent() {
-        var first = new AdminApplicationContext(); var second = new AdminApplicationContext();
+        var first = com.chatsystem.admin.TestContexts.create(); var second = com.chatsystem.admin.TestContexts.create();
         assertFalse(first.admin().getUsers().isEmpty());
         assertTrue(first.admin().lockUser(2).isSuccess());
         assertEquals(UserStatus.LOCKED, first.admin().getUser(2).orElseThrow().getStatus());

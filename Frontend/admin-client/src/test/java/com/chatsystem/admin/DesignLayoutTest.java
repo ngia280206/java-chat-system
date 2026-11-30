@@ -12,7 +12,7 @@ class DesignLayoutTest extends JavaFxTestSupport {
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="RELAY_CAPTURE", matches="true")
     void captureReferenceReviewScreens() throws Exception {
         onFx(() -> {
-            var context=new AdminApplicationContext();var stage=new Stage();
+            var context=com.chatsystem.admin.TestContexts.create();var stage=new Stage();
             try {
                 var nav=new AdminNavigator(stage,context);nav.start();
                 for(var route:AdminRoute.values()) {
@@ -34,7 +34,7 @@ class DesignLayoutTest extends JavaFxTestSupport {
     }
     @Test void dashboardMetricsFillRowAndSidebarRetainsBrandAndIdentity() throws Exception {
         onFx(() -> {
-            var context = new AdminApplicationContext(); var stage = new Stage();
+            var context = com.chatsystem.admin.TestContexts.create(); var stage = new Stage();
             try {
                 var nav = new AdminNavigator(stage, context); nav.start();
                 Parent root = stage.getScene().getRoot(); root.applyCss(); root.layout();

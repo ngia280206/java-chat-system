@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class UserApplicationContextTest {
     @Test
     void freshContextsKeepAuthenticationAndSharedServiceMutationsIndependent() {
-        var first = new UserApplicationContext();
-        var second = new UserApplicationContext();
+        var first = com.chatsystem.user.TestContexts.create();
+        var second = com.chatsystem.user.TestContexts.create();
         assertFalse(first.session().isAuthenticated());
         assertTrue(first.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, true).isSuccess());
         assertFalse(second.session().isAuthenticated());
@@ -28,7 +28,7 @@ class UserApplicationContextTest {
 
     @Test
     void composedSocialGroupChatReportAndAssistantServicesShareOneSessionStore() {
-        var context = new UserApplicationContext();
+        var context = com.chatsystem.user.TestContexts.create();
         context.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false);
         assertFalse(context.social().getFriends().isEmpty());
         assertFalse(context.groups().getGroups().isEmpty());

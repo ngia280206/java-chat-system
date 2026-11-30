@@ -4,6 +4,7 @@ import com.chatsystem.shared.service.AuthService;
 import com.chatsystem.user.navigation.UserNavigator;
 import com.chatsystem.user.navigation.UserRoute;
 import com.chatsystem.user.navigation.ViewRequest;
+import com.chatsystem.shared.ui.AccountTasks;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 
@@ -31,9 +32,12 @@ public final class LoginController {
     }
 
     @FXML private void submit() {
-        var result = auth.login(emailField.getText(), passwordField.getText(), rememberEmailCheckBox.isSelected());
-        if (!result.isSuccess()) AuthFeedback.errors(feedbackLabel, result);
-        // UserNavigator observes the authenticated session and opens its persistent shell.
+        String email = emailField.getText();
+        String password = passwordField.getText();
+        boolean remember = rememberEmailCheckBox.isSelected();
+        AccountTasks.run(feedbackLabel, "Signing in…", () -> auth.login(email, password, remember), result -> {
+            if (!result.isSuccess()) AuthFeedback.errors(feedbackLabel, result);
+        });
     }
 
     @FXML private void forgotPassword() { navigator.navigate(ViewRequest.of(UserRoute.FORGOT_PASSWORD)); }

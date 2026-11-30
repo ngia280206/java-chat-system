@@ -16,6 +16,13 @@ public interface ChatService {
     ReadOnlyObjectProperty<Conversation> selectedConversationProperty();
     int getUnreadCount();
     ReadOnlyIntegerProperty unreadCountProperty();
+    java.util.Optional<com.chatsystem.shared.model.UserAccount> directPeer(long conversationId);
+    default String titleOf(Conversation conversation) {
+        return conversation.getName().isBlank()
+                ? directPeer(conversation.getId()).map(com.chatsystem.shared.model.UserAccount::getDisplayName)
+                        .orElse("Direct conversation")
+                : conversation.getName();
+    }
     boolean isUnread(long conversationId);
     ValidationResult<Void> selectConversation(long conversationId);
     ValidationResult<Conversation> startConversation(long recipientId);
