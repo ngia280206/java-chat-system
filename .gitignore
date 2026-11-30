@@ -28,3 +28,4 @@ gradle-app.setting
 .classpath
 
 /Frontend/**/bin/
+/Backend/IMPLEMENTATION_CHECKLIST.md
