@@ -14,6 +14,12 @@ public interface GroupService {
     /** Empty when the signed-in account is not a current member of this group. */
     ObservableList<ConversationMember> getMembers(long groupId);
     ValidationResult<Conversation> createGroup(String name, String description);
+    default ValidationResult<Conversation> createGroup(String name, String description, java.util.List<Long> memberIds) {
+        return ValidationResult.failure(java.util.List.of(
+                com.chatsystem.shared.validation.ValidationError.global("Creating groups with selected members is unavailable.")));
+    }
+    default void refreshMembers(long groupId) throws java.io.IOException { }
+    default boolean supportsManagement() { return true; }
     ValidationResult<Void> updateGroup(long groupId, String name, String description);
     ValidationResult<GroupInvitation> inviteMember(long groupId, long userId);
     ValidationResult<Void> acceptInvitation(long invitationId);

@@ -39,7 +39,7 @@ Hai file INSTALL/UPDATE đều là SQL thuần, không có lệnh riêng của p
 | User bị khóa/xóa mềm | Thu hồi reset còn mở; khi xóa mềm, hủy lời mời bạn bè/nhóm đang chờ |
 | Quyền backend | Cấp quyền cho các đối tượng mới nếu role server `relay_backend` đã có |
 
-Các cột/bảng cũ được giữ lại. Chỉ thêm đúng 4 bảng đã thống nhất: group_invitations, user_settings, password_reset_requests, moderation_actions. Không thêm các cột bio, mô tả nhóm hoặc mốc đọc của bản ERD dài.
+Các cột/bảng cũ được giữ lại. Chỉ thêm đúng 4 bảng đã thống nhất: group_invitations, user_settings, password_reset_requests, moderation_actions. V2-05 bổ sung cột `conversations.description` bằng `18_conversation_description.sql` để lưu mô tả nhóm. Cả ba đường cài đặt đã bao gồm thay đổi này. DB đã cập nhật đủ 18 bảng có thể chạy riêng file 18; migration chỉ thêm cột và giữ dữ liệu hiện có.
 
 ## Dữ liệu đã có trong bản chỉ CREATE TABLE
 

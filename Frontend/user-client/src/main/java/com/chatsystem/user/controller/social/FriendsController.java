@@ -77,13 +77,13 @@ public final class FriendsController {
         if (u == null) {
             return;
         
-        }var r = chat.startConversation(u.getId());
-        if (r.isSuccess()) {
-            nav.navigate(ViewRequest.conversation(UserRoute.CHAT_PRIVATE, r.value().orElseThrow().getId())); 
-        }else {
-            show(r.errors().get(0).message());
-    
-        }}
+        }
+        com.chatsystem.user.ui.ServiceTasks.run(chat, socialFeedbackLabel, "Opening conversation…",
+                () -> chat.startConversation(u.getId()), r -> {
+                    if (r.isSuccess()) nav.navigate(ViewRequest.conversation(UserRoute.CHAT_PRIVATE, r.value().orElseThrow().getId()));
+                    else show(r.errors().get(0).message());
+                });
+    }
 
     @FXML
     private void createGroup() {
@@ -113,8 +113,8 @@ public final class FriendsController {
             return;
         }
         pending = () -> {
-            var r = social.blockUser(u.getId());
-            show(r.isSuccess() ? "User blocked" : r.errors().get(0).message());
+            com.chatsystem.user.ui.ServiceTasks.run(social, socialFeedbackLabel, "Blocking user…",
+                    () -> social.blockUser(u.getId()), r -> show(r.isSuccess() ? "User blocked" : r.errors().get(0).message()));
         };
         confirmationPrompt.setText("Block @" + u.getUsername() + "?");
         revealConfirmation();
@@ -131,8 +131,8 @@ public final class FriendsController {
             return;
         }
         pending = () -> {
-            var r = social.removeFriend(u.getId());
-            show(r.isSuccess() ? "Friend removed" : r.errors().get(0).message());
+            com.chatsystem.user.ui.ServiceTasks.run(social, socialFeedbackLabel, "Removing friend…",
+                    () -> social.removeFriend(u.getId()), r -> show(r.isSuccess() ? "Friend removed" : r.errors().get(0).message()));
         };
         confirmationPrompt.setText("Unfriend @" + u.getUsername() + "?");
         revealConfirmation();

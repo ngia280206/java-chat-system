@@ -69,6 +69,19 @@ public final class InMemoryGroupService implements GroupService {
         return ValidationResult.success(store.createMockGroup(actor.getId(), name.strip(), description));
     }
 
+    @Override public ValidationResult<Conversation> createGroup(String name, String description, List<Long> memberIds) {
+        UserAccount user = actor();
+        if (user == null || memberIds == null || memberIds.stream().noneMatch(id -> id != null && id != user.getId()))
+            return failure("Select at least one initial member");
+        if (memberIds.stream().anyMatch(id -> id == null || !activeUser(id))) return failure("Choose active members");
+        ValidationResult<Conversation> result = createGroup(name, description);
+        if (result.isSuccess()) {
+            long id = result.value().orElseThrow().getId();
+            memberIds.stream().distinct().filter(member -> member != user.getId()).forEach(member -> store.addMockGroupMember(id, member));
+        }
+        return result;
+    }
+
     @Override
     public ValidationResult<Void> updateGroup(long groupId, String name, String description) {
         if (!isAdmin(groupId)) return failure("Only a current group admin can edit this group");

@@ -16,6 +16,9 @@ public final class GroupManagementController {
     @FXML
     private Label groupManagementFeedback;
     @FXML private Label groupsMetric, invitationsMetric, membersMetric;
+    private final java.util.Set<Long> observedGroups = new java.util.HashSet<>();
+    private final javafx.beans.InvalidationListener memberChanges = ignored -> updateMemberMetric();
+    private final javafx.beans.InvalidationListener groupChanges = ignored -> updateMemberMetric();
 
     public GroupManagementController(GroupService g, UserNavigator n) {
         groups = g;
@@ -26,7 +29,8 @@ public final class GroupManagementController {
     private void initialize() {
         groupsMetric.textProperty().bind(javafx.beans.binding.Bindings.size(groups.getGroups()).asString());
         invitationsMetric.textProperty().bind(javafx.beans.binding.Bindings.size(groups.getInvitations()).asString());
-        membersMetric.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(() -> Integer.toString(groups.getGroups().stream().mapToInt(g -> groups.getMembers(g.getId()).size()).sum()), groups.getGroups()));
+        groups.getGroups().addListener(new javafx.beans.WeakInvalidationListener(groupChanges));
+        updateMemberMetric();
         groupList.setItems(groups.getGroups());
         groupList.setCellFactory(x -> new GroupCell());
         groupList.setOnMouseClicked(e -> {
@@ -34,6 +38,13 @@ public final class GroupManagementController {
                 open();
         
             }});
+    }
+
+    private void updateMemberMetric() {
+        for (Conversation group : groups.getGroups()) {
+            if (observedGroups.add(group.getId())) groups.getMembers(group.getId()).addListener(new javafx.beans.WeakInvalidationListener(memberChanges));
+        }
+        membersMetric.setText(Integer.toString(groups.getGroups().stream().mapToInt(group -> groups.getMembers(group.getId()).size()).sum()));
     }
 
     @FXML

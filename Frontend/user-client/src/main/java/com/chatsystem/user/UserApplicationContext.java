@@ -4,13 +4,20 @@ import com.chatsystem.shared.mock.MockDataStore;
 import com.chatsystem.shared.mock.MockFixtures;
 import com.chatsystem.shared.mock.service.*;
 import com.chatsystem.shared.network.ApiClient;
+import com.chatsystem.shared.network.ClientSyncService;
+import com.chatsystem.shared.remote.RemoteSocialService;
+import com.chatsystem.shared.remote.RemoteChatService;
+import com.chatsystem.shared.remote.RemoteGroupService;
 import com.chatsystem.shared.remote.RemoteAuthService;
 import com.chatsystem.shared.remote.RemoteProfileService;
 import com.chatsystem.shared.service.*;
 import com.chatsystem.shared.session.UserSession;
 
 /** One user application's independent, process-local service graph. */
-public final class UserApplicationContext {
+public final class UserApplicationContext implements AutoCloseable {
+    private final ApiClient client;
+    private final ClientSyncService sync;
+    private boolean closed;
     private final MockDataStore store;
     private final AuthService auth;
     private final UserSession session;
@@ -25,15 +32,37 @@ public final class UserApplicationContext {
 
     public UserApplicationContext() { this(ApiClient.configured()); }
 
-    private UserApplicationContext(ApiClient client) {
-        this(client, new RemoteAuthService(client, com.chatsystem.shared.ui.AccountTasks::publish));
-    }
-
-    private UserApplicationContext(ApiClient client, RemoteAuthService auth) {
-        this(MockFixtures.createStore(), auth, new RemoteProfileService(client, auth::getToken, auth.getSession()::getCurrentUser));
+    public UserApplicationContext(ApiClient client) {
+        this.client = client;
+        store = MockFixtures.createStore();
+        var remoteAuth = new RemoteAuthService(client, com.chatsystem.shared.ui.AccountTasks::publish);
+        auth = remoteAuth;
+        session = auth.getSession();
+        profiles = new RemoteProfileService(client, remoteAuth::getToken, session::getCurrentUser);
+        var remoteSocial = new RemoteSocialService(client, remoteAuth::getToken, com.chatsystem.shared.ui.AccountTasks::publish);
+        var remoteChat = new RemoteChatService(client, remoteAuth::getToken, remoteSocial,
+                com.chatsystem.shared.ui.AccountTasks::publish, () -> session.getCurrentUser() == null ? 0 : session.getCurrentUser().getId());
+        var remoteGroups = new RemoteGroupService(client, remoteAuth::getToken, com.chatsystem.shared.ui.AccountTasks::publish, remoteSocial, remoteChat);
+        social = remoteSocial; chat = remoteChat; groups = remoteGroups;
+        settings = new InMemorySettingsService(store, session);
+        reports = new InMemoryReportService(store, session);
+        admin = new InMemoryAdminService(store);
+        assistant = new PredefinedAssistantService(chat);
+        sync = new ClientSyncService(client, remoteAuth::getToken, remoteSocial, remoteChat, remoteGroups);
+        sync.onUnauthorized(remoteAuth::expireSession);
+        session.currentUserProperty().addListener((observable, before, user) -> {
+            if (closed) return;
+            if (user == null) sync.stop();
+            else {
+                sync.start();
+                remoteSocial.rememberUser(user);
+            }
+        });
     }
 
     UserApplicationContext(MockDataStore store, AuthService auth, ProfileService profiles) {
+        client = null;
+        sync = null;
         this.store = store;
         this.auth = auth;
         this.session = auth.getSession();
@@ -58,4 +87,10 @@ public final class UserApplicationContext {
     public ReportService reports() { return reports; }
     public AdminService admin() { return admin; }
     public AssistantService assistant() { return assistant; }
+    public ClientSyncService sync() { return sync; }
+    @Override public void close() {
+        closed = true;
+        if (sync != null) sync.close();
+        if (client != null) client.cancelPending();
+    }
 }

@@ -3,6 +3,7 @@ package com.chatsystem.user.controller.chat;
 import com.chatsystem.shared.model.*;
 import com.chatsystem.shared.service.ChatService;
 import com.chatsystem.shared.service.AdminService;
+import com.chatsystem.shared.service.SocialService;
 import com.chatsystem.shared.session.UserSession;
 import com.chatsystem.user.navigation.*;
 import com.chatsystem.user.ui.DisabledControlSupport;
@@ -18,13 +19,22 @@ public abstract class ChatConversationController {
     protected final ChatService chat;
     protected final UserNavigator navigator;
     private final UserSession session;
-    private final AdminService directory;
+    private final java.util.function.LongFunction<java.util.Optional<UserAccount>> directory;
     private long conversationId;
     @FXML private Label conversationTitle, presenceLabel;
     @FXML private ListView<Message> messageList;
     @FXML private ListView<Conversation> conversationList;
     @FXML private TextField messageField;
-    @FXML private Label feedbackLabel;
+    @FXML protected Label feedbackLabel;
+    @FXML private TextField conversationSearchField;
+    private javafx.collections.transformation.FilteredList<Conversation> filteredConversations;
+    private String conversationFilter = "ALL";
+    private long pendingFocus;
+    private boolean followLatest = true;
+    private javafx.collections.ListChangeListener<Message> messageChanges;
+    private final javafx.beans.value.ChangeListener<Number> unreadChanges = (o, a, b) -> {
+        refreshConversationFilter(); if (conversationList != null) conversationList.refresh();
+    };
     @FXML private Button attachmentButton;
     @FXML private StackPane attachmentWrapper;
     @FXML private Button detailsButton;
@@ -35,48 +45,85 @@ public abstract class ChatConversationController {
 
     ChatConversationController(ChatService chat, UserSession session, AdminService directory, UserNavigator navigator) {
         this.chat = Objects.requireNonNull(chat); this.session=Objects.requireNonNull(session);
-        this.directory=Objects.requireNonNull(directory); this.navigator = Objects.requireNonNull(navigator);
+        this.directory=Objects.requireNonNull(directory)::getUser; this.navigator = Objects.requireNonNull(navigator);
+    }
+
+    ChatConversationController(ChatService chat, UserSession session, SocialService directory, UserNavigator navigator) {
+        this.chat = Objects.requireNonNull(chat); this.session = Objects.requireNonNull(session);
+        this.directory = id -> session.getCurrentUser() != null && session.getCurrentUser().getId() == id
+                ? java.util.Optional.of(session.getCurrentUser()) : directory.findUser(id);
+        this.navigator = Objects.requireNonNull(navigator);
     }
 
     @FXML private void initialize() {
         messageList.setCellFactory(ignored -> new MessageBubble(session.getCurrentUser().getId(), this::displayName, this::requestHide,
-                message -> navigator.showAssistant(conversationId, message.getContent())));
+                message -> navigator.showAssistant(conversationId, message.getContent()), id -> directory.apply(id).orElse(null)));
+        messageList.setPlaceholder(new Label("No messages yet"));
+        messageList.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, event -> {
+            var bar = messageList.lookupAll(".scroll-bar").stream().filter(javafx.scene.control.ScrollBar.class::isInstance)
+                    .map(javafx.scene.control.ScrollBar.class::cast).filter(value -> value.getOrientation() == javafx.geometry.Orientation.VERTICAL).findFirst();
+            followLatest = event.getDeltaY() < 0 && bar.map(value -> value.getValue() >= value.getMax() - 0.05).orElse(true);
+        });
         DisabledControlSupport.install(attachmentButton, attachmentWrapper,
                 "Attachments are unavailable in the frontend-only demo.");
         if (detailsButton != null) DisabledControlSupport.install(detailsButton, detailsWrapper,
                 "Private contact details are unavailable because no contact details screen is supplied.");
         messageField.setOnAction(event -> send());
         if (conversationList != null) {
-            conversationList.setItems(chat.getConversations());
+            filteredConversations = new javafx.collections.transformation.FilteredList<>(chat.getConversations());
+            conversationList.setItems(filteredConversations);
+            if (conversationSearchField != null) conversationSearchField.textProperty().addListener((o, a, b) -> refreshConversationFilter());
+            chat.unreadCountProperty().addListener(new javafx.beans.value.WeakChangeListener<>(unreadChanges));
             conversationList.setCellFactory(ignored -> new com.chatsystem.user.ui.cell.ConversationCell(chat));
             conversationList.setOnMouseClicked(event -> { if (event.getClickCount() == 2) openConversation(); });
         }
     }
 
     private String displayName(long userId) {
-        return directory.getUser(userId).map(UserAccount::getDisplayName).orElse("Unknown user");
+        return directory.apply(userId).map(UserAccount::getDisplayName).orElse("Account #" + userId);
     }
 
     public void present(long id) {
         conversationId = id;
-        var selected = chat.selectConversation(id);
-        if (!selected.isSuccess()) { feedback(selected.errors().get(0).message()); return; }
-        Conversation conversation = chat.getSelectedConversation();
-        conversationTitle.setText(chat.titleOf(conversation));
         messageList.setItems(chat.getMessages(id));
+        messageChanges = change -> {
+            boolean added = false;
+            while (change.next()) added |= change.wasAdded();
+            if (pendingFocus != 0) tryFocus();
+            else if (added && followLatest) javafx.application.Platform.runLater(() -> messageList.scrollTo(messageList.getItems().size() - 1));
+        };
+        messageList.getItems().addListener(new javafx.collections.WeakListChangeListener<>(messageChanges));
+        com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Loading messages…", () -> chat.selectConversation(id), result -> {
+            if (!result.isSuccess()) { feedback(result.errors().get(0).message()); return; }
+            Conversation conversation = chat.getSelectedConversation();
+            if (conversation == null || conversation.getId() != conversationId) return;
+            conversationTitle.textProperty().unbind();
+            conversationTitle.textProperty().bind(chat.directPeer(id).map(UserAccount::displayNameProperty).orElse(conversation.nameProperty()));
+            if (conversationList != null) conversationList.getSelectionModel().select(conversation);
+            messageList.refresh();
+            feedback("");
+            if (pendingFocus != 0) tryFocus();
+            else messageList.scrollTo(messageList.getItems().size() - 1);
+        });
         if (presenceLabel != null) {
             presenceLabel.textProperty().unbind();
             presenceLabel.setText("Presence unavailable");
             chat.directPeer(id).ifPresent(peer -> presenceLabel.textProperty().bind(
                     javafx.beans.binding.Bindings.when(peer.onlineProperty()).then("Online").otherwise("Offline")));
         }
-        if (conversationList != null) conversationList.getSelectionModel().select(conversation);
     }
 
     public void focusMessage(long messageId) {
-        messageList.getItems().stream().filter(m -> m.getId() == messageId).findFirst().ifPresent(message -> {
+        pendingFocus = messageId;
+        tryFocus();
+    }
+
+    private void tryFocus() {
+        messageList.getItems().stream().filter(m -> m.getId() == pendingFocus).findFirst().ifPresent(message -> {
             messageList.getSelectionModel().select(message);
             messageList.scrollTo(message);
+            pendingFocus = 0;
+            followLatest = false;
         });
     }
 
@@ -86,9 +133,15 @@ public abstract class ChatConversationController {
     }
 
     @FXML private void send() {
-        var result = chat.sendMessage(conversationId, messageField.getText());
-        if (!result.isSuccess()) { feedback(result.errors().get(0).message()); return; }
-        messageField.clear(); feedback(""); messageList.scrollTo(result.value().orElseThrow());
+        String content = messageField.getText();
+        com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Sending…", () -> chat.sendMessage(conversationId, content), result -> {
+            if (!result.isSuccess()) {
+                feedback("Send not confirmed: " + result.errors().get(0).message() + " Check the conversation before sending again.");
+                return;
+            }
+            if (Objects.equals(messageField.getText(), content)) messageField.clear();
+            feedback(""); followLatest = true; messageList.scrollTo(result.value().orElseThrow());
+        });
     }
 
     @FXML private void hideSelected() {
@@ -97,11 +150,31 @@ public abstract class ChatConversationController {
         requestHide(message);
     }
     private void requestHide(Message message) {
-        confirm("Hide this message for your account?", () -> { var result = chat.hideMessage(message.getId()); feedback(result.isSuccess() ? "Message hidden for you" : result.errors().get(0).message()); });
+        confirm("Hide this message for your account?", () -> com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Hiding message…",
+                () -> chat.hideMessage(message.getId()), result -> feedback(result.isSuccess() ? "Message hidden for you" : result.errors().get(0).message())));
     }
 
     @FXML private void clearHistory() {
-        confirm("Clear visible history for your account?", () -> { var result = chat.clearHistory(conversationId); feedback(result.isSuccess() ? "Conversation history cleared for you" : result.errors().get(0).message()); });
+        confirm("Clear visible history for your account?", () -> com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Clearing history…",
+                () -> chat.clearHistory(conversationId), result -> feedback(result.isSuccess() ? "Conversation history cleared for you" : result.errors().get(0).message())));
+    }
+
+    @FXML private void loadOlder() {
+        followLatest = false;
+        com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Loading older messages…",
+                () -> chat.loadOlderMessages(conversationId), result -> feedback(result.isSuccess() ? "" : result.errors().get(0).message()));
+    }
+
+    @FXML private void filterAll() { conversationFilter = "ALL"; refreshConversationFilter(); }
+    @FXML private void filterUnread() { conversationFilter = "UNREAD"; refreshConversationFilter(); }
+    @FXML private void filterGroups() { conversationFilter = "GROUPS"; refreshConversationFilter(); }
+    private void refreshConversationFilter() {
+        if (filteredConversations == null) return;
+        String query = conversationSearchField == null ? "" : conversationSearchField.getText().strip().toLowerCase(java.util.Locale.ROOT);
+        filteredConversations.setPredicate(conversation -> (query.isEmpty() || chat.titleOf(conversation).toLowerCase(java.util.Locale.ROOT).contains(query)
+                || conversation.getLastMessagePreview().toLowerCase(java.util.Locale.ROOT).contains(query))
+                && (!"UNREAD".equals(conversationFilter) || chat.isUnread(conversation.getId()))
+                && (!"GROUPS".equals(conversationFilter) || conversation.getType() == com.chatsystem.shared.model.status.ConversationType.GROUP));
     }
 
     @FXML private void search() { navigator.navigate(ViewRequest.conversation(UserRoute.MESSAGE_SEARCH, conversationId)); }

@@ -7,6 +7,10 @@ import javafx.collections.ObservableList;
 
 /** Current active account's read-only live relationships. Resolved requests remain in history. */
 public interface SocialService {
+    default java.util.Optional<UserAccount> findUser(long userId) {
+        return java.util.stream.Stream.of(getFriends(), getDiscoverableUsers(), getBlockedUsers())
+                .flatMap(java.util.Collection::stream).filter(user -> user.getId() == userId).findFirst();
+    }
     ObservableList<UserAccount> getFriends();
     ObservableList<FriendRequest> getIncomingRequests();
     ObservableList<FriendRequest> getOutgoingRequests();

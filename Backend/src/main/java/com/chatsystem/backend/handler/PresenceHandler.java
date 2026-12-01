@@ -1,0 +1,40 @@
+package com.chatsystem.backend.handler;
+
+import java.util.Map;
+
+import com.chatsystem.backend.protocol.ApiRequest;
+import com.chatsystem.backend.protocol.ApiResponse;
+import com.chatsystem.backend.service.PresenceService;
+import com.chatsystem.backend.service.SessionService;
+
+public class PresenceHandler {
+    private final PresenceService presence;
+    private final SessionService sessions;
+
+    public PresenceHandler(PresenceService presence, SessionService sessions) {
+        this.presence = presence;
+        this.sessions = sessions;
+    }
+
+    public ApiResponse handle(ApiRequest request) {
+        String requestId = request.getRequestId();
+        String type = request.getType();
+        if (!"PRESENCE_HEARTBEAT".equals(type) && !"PRESENCE_OFFLINE".equals(type)) {
+            return new ApiResponse(requestId, false, null, "INVALID_REQUEST_TYPE", "Invalid request type: " + type);
+        }
+        try {
+            String token = request.getToken();
+            if ("PRESENCE_HEARTBEAT".equals(type)) {
+                presence.heartbeat(token);
+            } else {
+                if (sessions.requireUser(token) == null) {
+                    throw new SecurityException("Invalid or expired session token.");
+                }
+                presence.markOffline(token);
+            }
+            return new ApiResponse(requestId, true, Map.of(), null, null);
+        } catch (Exception e) {
+            return HandlerSupport.failure(requestId, e);
+        }
+    }
+}

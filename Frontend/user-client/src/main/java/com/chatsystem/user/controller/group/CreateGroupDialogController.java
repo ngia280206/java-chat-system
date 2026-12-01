@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 public final class CreateGroupDialogController {
     private final GroupService groups;private final UserNavigator nav;
     private final SocialService social;
+    private final Map<Long, UserAccount> chosenMembers = new LinkedHashMap<>();
+    private boolean filtering;
     @FXML private TextField groupNameField,memberSearchField;
     @FXML private TextArea descriptionField;
     @FXML private ListView<UserAccount> memberList;
@@ -28,36 +30,52 @@ public final class CreateGroupDialogController {
                 setText(empty||user==null?null:user.getDisplayName()+" (@"+user.getUsername()+")");}
         });
         memberList.setPlaceholder(new Label("No accounts found"));
-        memberSearchField.textProperty().addListener((o,a,q)->people.setPredicate(u-> {
-            String needle=q.strip().toLowerCase(Locale.ROOT).replaceFirst("^@","");
-            return u.getDisplayName().toLowerCase(Locale.ROOT).contains(needle)
-                    ||u.getUsername().toLowerCase(Locale.ROOT).contains(needle);
-        }));
+        memberSearchField.textProperty().addListener((o,a,q)-> {
+            filtering = true;
+            try {
+                String needle=q.strip().toLowerCase(Locale.ROOT).replaceFirst("^@","");
+                people.setPredicate(u -> u.getDisplayName().toLowerCase(Locale.ROOT).contains(needle)
+                        || u.getUsername().toLowerCase(Locale.ROOT).contains(needle));
+                memberList.getSelectionModel().clearSelection();
+                for (UserAccount selected : chosenMembers.values()) if (people.contains(selected)) memberList.getSelectionModel().select(selected);
+            } finally { filtering = false; }
+            updateSelection();
+        });
         memberList.getSelectionModel().getSelectedItems().addListener(
-            (javafx.collections.ListChangeListener<UserAccount>)change->updateSelection());
+            (javafx.collections.ListChangeListener<UserAccount>)change -> {
+                if (filtering) return;
+                while (change.next()) {
+                    for (UserAccount removed : change.getRemoved()) chosenMembers.remove(removed.getId());
+                    for (UserAccount added : change.getAddedSubList()) chosenMembers.put(added.getId(), added);
+                }
+                updateSelection();
+            });
     }
     /** Preselect a friend or search result when launched from its contextual action. */
     public void presetMember(UserAccount user){
         if(user==null||memberList==null)return;
+        chosenMembers.put(user.getId(), user);
         memberList.getSelectionModel().select(user);updateSelection();
     }
     private void updateSelection(){
         if(chosenMembersLabel==null)return;
-        var selected=memberList.getSelectionModel().getSelectedItems();
+        var selected=chosenMembers.values();
         chosenMembersLabel.setText(selected.isEmpty()?"No members selected":"Selected: "+selected.stream()
                 .map(u->"@"+u.getUsername()).collect(Collectors.joining(", ")));
     }
     @FXML private void submit(){
-        var chosen=List.copyOf(memberList.getSelectionModel().getSelectedItems());
+        var chosen=List.copyOf(chosenMembers.values());
         if(chosen.isEmpty()){feedbackLabel.setText("Select at least one initial member");return;}
-        var result=groups.createGroup(groupNameField.getText(),descriptionField.getText());
-        if(!result.isSuccess()){feedbackLabel.setText(result.errors().get(0).message());return;}
-        var group=result.value().orElseThrow();
-        int invited=0;
-        for(UserAccount u:chosen){if(groups.inviteMember(group.getId(),u.getId()).isSuccess())invited++;}
-        if(invited==0){feedbackLabel.setText("Group created, but no invitations could be sent; review members in group details");return;}
-        groupNameField.getScene().getWindow().hide();
-        nav.navigate(ViewRequest.conversation(UserRoute.GROUP_DETAILS,group.getId()));
+        String name = groupNameField.getText();
+        String description = descriptionField.getText();
+        var memberIds = chosen.stream().map(UserAccount::getId).toList();
+        com.chatsystem.user.ui.ServiceTasks.run(groups, feedbackLabel, "Creating group…",
+                () -> groups.createGroup(name, description, memberIds), result -> {
+                    if(!result.isSuccess()){feedbackLabel.setText(result.errors().get(0).message());return;}
+                    var group = result.value().orElseThrow();
+                    groupNameField.getScene().getWindow().hide();
+                    nav.navigate(ViewRequest.conversation(UserRoute.CHAT_GROUP, group.getId()));
+                });
     }
     @FXML private void cancel(){groupNameField.getScene().getWindow().hide();}
 }

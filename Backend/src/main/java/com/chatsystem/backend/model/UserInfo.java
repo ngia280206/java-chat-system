@@ -31,6 +31,11 @@ public class UserInfo {
         this.createdAt = createdAt;
         this.deletedAt = deletedAt;
     }
+    public UserInfo(long id, String username, String email, String fullName, String role, String status, Instant createdAt) {
+        this(id, username, email, fullName,
+        null, null, null,
+        role, status, createdAt, null);
+    }
     public static UserInfo from(UserAccount userAccount) {
         return new UserInfo(
                 userAccount.getId(),

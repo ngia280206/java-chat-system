@@ -647,5 +647,10 @@ BEGIN
     END IF;
 END $$;
 
+-- SOURCE: 18_conversation_description.sql
+-- Additive migration for existing conversations; safe to run more than once.
+ALTER TABLE chat.conversations ADD COLUMN IF NOT EXISTS description text;
+COMMENT ON COLUMN chat.conversations.description IS 'Optional group description supplied by the creator.';
+
 COMMIT;
 SELECT count(*) AS total_chat_tables FROM information_schema.tables WHERE table_schema='chat' AND table_type='BASE TABLE';

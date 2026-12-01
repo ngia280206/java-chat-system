@@ -51,8 +51,9 @@ public final class BlockedUsersController {
     @FXML
     private void confirmUnblock() {
         if (pending != null) {
-            var result = social.unblockUser(pending.getId());
-            feedback(result.isSuccess() ? "User unblocked" : result.errors().get(0).message());
+            long id = pending.getId();
+            com.chatsystem.user.ui.ServiceTasks.run(social, blockedFeedbackLabel, "Unblocking user…",
+                    () -> social.unblockUser(id), result -> feedback(result.isSuccess() ? "User unblocked" : result.errors().get(0).message()));
         }
         cancelUnblock();
     }

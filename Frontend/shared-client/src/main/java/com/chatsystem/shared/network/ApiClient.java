@@ -15,7 +15,7 @@ public class ApiClient {
     private final String host;
     private final boolean tls;
     private final int port;
-    private Socket socket;
+    private volatile Socket socket;
     private final ObjectMapper objectMapper = new ObjectMapper();
     public ApiClient(String host, int port) {
         this(host, port, false);
@@ -84,6 +84,16 @@ public class ApiClient {
     public synchronized void close() throws IOException {
         if (socket != null && !socket.isClosed()) {
             socket.close();
+        }
+    }
+
+    public ApiClient fork() { return new ApiClient(host, port, tls); }
+
+    /** Interrupt a pending exchange without waiting for send's monitor during app shutdown. */
+    public void cancelPending() {
+        Socket current = socket;
+        if (current != null) {
+            try { current.close(); } catch (IOException ignored) { }
         }
     }
 }

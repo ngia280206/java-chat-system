@@ -8,18 +8,30 @@ import java.io.OutputStreamWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.Properties;
+import java.time.Clock;
+import java.time.Duration;
 
 import com.chatsystem.backend.database.ConnectionFactory;
 import com.chatsystem.backend.handler.AuthHandler;
+import com.chatsystem.backend.handler.ChatHandler;
+import com.chatsystem.backend.handler.PresenceHandler;
+import com.chatsystem.backend.handler.RequestRouter;
+import com.chatsystem.backend.handler.SocialHandler;
 import com.chatsystem.backend.protocol.ApiRequest;
 import com.chatsystem.backend.protocol.ApiResponse;
 import com.chatsystem.backend.repository.ActivityRepository;
+import com.chatsystem.backend.repository.ConversationRepository;
+import com.chatsystem.backend.repository.MessageRepository;
+import com.chatsystem.backend.repository.SocialRepository;
 import com.chatsystem.backend.repository.UserRepository;
 import com.chatsystem.backend.service.AuthService;
+import com.chatsystem.backend.service.ChatService;
 import com.chatsystem.backend.service.EmailService;
+import com.chatsystem.backend.service.GroupService;
+import com.chatsystem.backend.service.PresenceService;
 import com.chatsystem.backend.service.ProfileService;
 import com.chatsystem.backend.service.SessionService;
+import com.chatsystem.backend.service.SocialService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -37,6 +49,15 @@ public class BackendMain {
         AuthService authService = new AuthService(userRepository, sessionService, activityRepository, emailService);
         ProfileService profileService = new ProfileService(userRepository, sessionService);
         AuthHandler authHandler = new AuthHandler(authService, profileService);
+        SocialRepository socialRepository = new SocialRepository(connectionFactory);
+        ConversationRepository conversationRepository = new ConversationRepository(connectionFactory);
+        MessageRepository messageRepository = new MessageRepository(connectionFactory);
+        PresenceService presenceService = new PresenceService(sessionService, Clock.systemUTC(), Duration.ofSeconds(30));
+        SocialService socialService = new SocialService(socialRepository, sessionService, presenceService);
+        ChatService chatService = new ChatService(conversationRepository, messageRepository, sessionService);
+        GroupService groupService = new GroupService(conversationRepository, sessionService);
+        RequestRouter router = new RequestRouter(authHandler, new SocialHandler(socialService),
+                new ChatHandler(chatService, groupService), new PresenceHandler(presenceService, sessionService));
         ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule()).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         int port = Integer.parseInt(System.getenv().getOrDefault("CHAT_SERVER_PORT", "8080"));
         boolean tls = Boolean.parseBoolean(System.getenv("CHAT_SERVER_TLS"));
@@ -48,7 +69,7 @@ public class BackendMain {
             System.out.println("Backend listening on port " + server.getLocalPort());
             while (true) {
                 Socket client = server.accept();
-                try { workers.execute(() -> serve(client, objectMapper, authHandler)); }
+                try { workers.execute(() -> serve(client, objectMapper, router)); }
                 catch (java.util.concurrent.RejectedExecutionException busy) { client.close(); }
             }
         } finally {
@@ -56,7 +77,7 @@ public class BackendMain {
         }
     }
 
-    private static void serve(Socket client, ObjectMapper objectMapper, AuthHandler authHandler) {
+    private static void serve(Socket client, ObjectMapper objectMapper, RequestRouter router) {
         try (client;
              var reader = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
              var writer = new BufferedWriter(new OutputStreamWriter(client.getOutputStream(), StandardCharsets.UTF_8))) {
@@ -66,11 +87,7 @@ public class BackendMain {
                 ApiResponse response;
                 try {
                     ApiRequest request = objectMapper.readValue(line, ApiRequest.class);
-                    if (request == null) {
-                        response = new ApiResponse(null,false,null,"Invalid request format","Request must be a json object");
-                    } else {
-                        response = authHandler.handle(request);
-                    }
+                    response = router.handle(request);
                 } catch (JsonProcessingException e) {
                     response = new ApiResponse(null, false, null, "INVALID_JSON", "Request must be valid JSON");
                 }

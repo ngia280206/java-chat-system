@@ -36,6 +36,11 @@ public final class GroupMemberCell extends ListCell<ConversationMember> {
                 wrapper.setAccessibleText(reason);Tooltip.install(wrapper,new Tooltip(reason));
             }else button.setOnAction(e->remove.accept(member));
             row.getChildren().addAll(roles,wrapper);
+        } else {
+            Label role = new Label();
+            role.textProperty().bind(member.roleProperty().asString());
+            role.getStyleClass().addAll("tiny-muted", "group-member-role");
+            row.getChildren().add(role);
         }
         setText(null);setGraphic(row);
     }

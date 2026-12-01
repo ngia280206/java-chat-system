@@ -10,11 +10,11 @@
         <Region HBox.hgrow="ALWAYS" />
         <Button text="+ New" styleClass="small-button" onAction="#newConversation" />
       </HBox>
-      <TextField promptText="Search conversations" styleClass="search-field" />
+      <TextField fx:id="conversationSearchField" promptText="Search conversations" styleClass="search-field" />
       <HBox spacing="12" alignment="CENTER_LEFT">
-        <Label text="All" styleClass="pill-active" fx:id="allFilterButton" />
-        <Label text="Unread" styleClass="pill" fx:id="unreadFilterButton" />
-        <Label text="Groups" styleClass="pill" fx:id="groupsFilterButton" />
+        <Label text="All" styleClass="pill-active" fx:id="allFilterButton" onMouseClicked="#filterAll" />
+        <Label text="Unread" styleClass="pill" fx:id="unreadFilterButton" onMouseClicked="#filterUnread" />
+        <Label text="Groups" styleClass="pill" fx:id="groupsFilterButton" onMouseClicked="#filterGroups" />
       </HBox>
       <ListView fx:id="conversationList" styleClass="conversation-list" VBox.vgrow="ALWAYS" />
     </VBox>
@@ -55,6 +55,7 @@
           </HBox>
           <HBox spacing="12" alignment="CENTER_LEFT">
             <Button text="← Chats" styleClass="inline-link" onAction="#back" />
+            <Button text="Older messages" styleClass="inline-link" onAction="#loadOlder" />
             <Region HBox.hgrow="ALWAYS" />
             <Button text="Hide selected message" styleClass="inline-link" fx:id="hideMessageButton" onAction="#hideSelected" />
           </HBox>

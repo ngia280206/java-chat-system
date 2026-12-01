@@ -34,6 +34,14 @@ public final class UserShellController {
     @FXML private Label currentUserName;
     @FXML private Label currentUserInitials;
     @FXML private StackPane contentHost;
+    @FXML private Label syncStatus;
+
+    public void showSync(com.chatsystem.shared.network.ClientSyncService sync) {
+        if (syncStatus != null && sync != null) {
+            syncStatus.textProperty().unbind();
+            syncStatus.textProperty().bind(sync.statusProperty());
+        }
+    }
 
     public UserShellController(UserSession session, UserNavigator navigator) {
         this.session = Objects.requireNonNull(session);

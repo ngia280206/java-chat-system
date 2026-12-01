@@ -16,4 +16,5 @@ BEGIN;
 \ir 13_sync_functions.sql
 \ir 14_views.sql
 \ir 15_sync_data_permissions.sql
+\ir 18_conversation_description.sql
 COMMIT;
