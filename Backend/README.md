@@ -28,8 +28,31 @@ Hai client mặc định dùng TCP loopback cổng 8080. Để đổi cổng, đ
 
 Seed dùng địa chỉ ví dụ. Để nhận thư từ SMTP thật, đăng ký địa chỉ hộp thư thử mà bạn quản lý.
 
-**Hợp đồng tài khoản.** Mỗi dòng TCP là một JSON UTF-8. Request chứa `requestId/type/token/payload`, response chứa `requestId/success/data/errorCode/message`. `LOGIN` và `ADMIN_LOGIN` trả token và user; server kiểm tra quyền ADMIN trước khi cấp token cho Admin. Một lần xác thực thành công ghi một dòng `login_history`. Lần đăng nhập thành công đầu tiên của mỗi tiến trình client gửi `APP_OPEN`. Token có hạn một giờ, đăng xuất thu hồi token. Khôi phục gửi mật khẩu mới qua SMTP, rollback hash khi SMTP từ chối và thu hồi các phiên sau khi đổi thành công. Dashboard quản trị, chat và chức năng xã hội vẫn dùng dữ liệu V1; nhật ký tài khoản nằm trong PostgreSQL.
+**Hợp đồng tài khoản.** Mỗi dòng TCP là một JSON UTF-8. Request chứa `requestId/type/token/payload`, response chứa `requestId/success/data/errorCode/message`. `LOGIN` và `ADMIN_LOGIN` trả token và user; server kiểm tra quyền ADMIN trước khi cấp token cho Admin. Một lần xác thực thành công ghi một dòng `login_history`. Lần đăng nhập thành công đầu tiên của mỗi tiến trình client gửi `APP_OPEN`. Token có hạn một giờ, đăng xuất thu hồi token. Khôi phục gửi mật khẩu mới qua SMTP, rollback hash khi SMTP từ chối và thu hồi các phiên sau khi đổi thành công.
+
+**Backend V2-05.** `RequestRouter` xử lý thêm các request bạn bè, chat, nhóm và presence theo `checklist/ISSUE_25_CHECKLIST.md`. Danh tính người gọi lấy từ token; không nhận actor/sender ID từ payload. Tin nhắn, quan hệ và nhóm lưu trong PostgreSQL. Frontend chat/xã hội vẫn cần nối remote service theo phần frontend của checklist.
+
+DB đã cài schema trước V2-05 cần chạy migration sau trước khi khởi động backend:
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -U postgres -d relay_chat -f Database/scripts/18_conversation_description.sql
+```
+
+File này thêm cột mô tả nhóm và chạy lại được. Các đường `00_install.sql`, `INSTALL_NEW_DATABASE.sql`, `UPDATE_EXISTING_DATABASE.sql` đã bao gồm migration.
+
+Sau `LOGIN`, client gửi `PRESENCE_HEARTBEAT` khoảng 5 giây một lần; backend dùng TTL 30 giây. `PRESENCE_OFFLINE` chỉ dừng heartbeat của phiên đó. Logout thu hồi token và phiên bị thu hồi không còn được tính online. Socket đóng sau mỗi request không làm user offline nếu heartbeat còn hiệu lực.
+
+`MESSAGES` nhận `conversationId`, `limit` từ 1–200 (mặc định 50), và một trong `beforeSequence`/`afterSequence`. Bỏ cả hai để lấy lịch sử gần nhất. Response chứa `messages` tăng dần theo sequence và `more`; tiếp tục tải bằng sequence đầu trang lịch sử hoặc sequence cuối trang polling. `MESSAGE_CLEAR` trả `clearedThroughSequence`. Mô tả nhóm có thể bỏ qua hoặc null; nhóm mới cần ít nhất một thành viên khác người tạo.
 
 **Kiểm thử.** Chạy `.\gradlew.bat test`. Để bật test repository trên PostgreSQL thật, đặt `CHAT_TEST_DB_CONFIG` trỏ tới cấu hình của DB thử đã cài schema. Mỗi test rollback khi kết thúc.
 
 Xem [biên bản nghiệm thu](../docs/acceptance/V2-03.md).
+
+Kiểm tra riêng backend V2-05:
+
+```powershell
+$env:CHAT_TEST_DB_CONFIG = 'D:\path\to\test-database.properties'
+.\gradlew.bat :backend:test
+```
+
+DB thử cần cài schema hiện tại, gồm migration 18. Test repository mới giữ các commit trong transaction kiểm thử, kiểm tra deferred constraint và rollback dữ liệu khi kết thúc. Xem [kết quả kiểm tra V2-05 backend](../docs/acceptance/V2-05.md) cho phạm vi đã xác minh và phần nghiệm thu hai giao diện còn lại.

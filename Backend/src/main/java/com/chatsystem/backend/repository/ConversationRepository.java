@@ -8,6 +8,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +27,7 @@ public class ConversationRepository {
     public List<ConversationInfo> findByUser(long actorId) throws SQLException {
         String sql = """
                 SELECT c.conversation_id, c.type, c.created_by, c.created_at,
-                       COALESCE(c.name, '') AS name
+                       COALESCE(c.name, '') AS name, c.description
                 FROM chat.conversations c
                 JOIN chat.conversation_members cm ON c.conversation_id = cm.conversation_id
                 WHERE cm.user_id = ? AND cm.left_at IS NULL
@@ -97,10 +98,6 @@ public class ConversationRepository {
 
     public ConversationInfo createGroup(long actorId, String name, String description,
                                         List<Long> memberIds) throws SQLException {
-        // The current schema has no column for group descriptions.
-        if (description != null && !description.isBlank()) {
-            throw new SQLException("Group descriptions are not supported yet. Leave description empty.");
-        }
         if (memberIds == null || memberIds.isEmpty()) {
             throw new SQLException("Select at least one other group member.");
         }
@@ -109,6 +106,28 @@ public class ConversationRepository {
         try (Connection connection = factory.getConnection()) {
             connection.setAutoCommit(false);
             try {
+                // Use the same pair locks as block/unblock until the group is committed.
+                List<Long> selected = new ArrayList<>(memberIds);
+                Collections.sort(selected);
+                for (long memberId : selected) {
+                    if (memberId == actorId) {
+                        continue;
+                    }
+                    try (PreparedStatement lock = connection.prepareStatement("SELECT chat.lock_user_pair(?, ?)")) {
+                        lock.setLong(1, actorId);
+                        lock.setLong(2, memberId);
+                        lock.execute();
+                    }
+                    try (PreparedStatement check = connection.prepareStatement("SELECT chat.pair_is_blocked(?, ?)")) {
+                        check.setLong(1, actorId);
+                        check.setLong(2, memberId);
+                        try (ResultSet result = check.executeQuery()) {
+                            if (result.next() && result.getBoolean(1)) {
+                                throw new SQLException("This pair is blocked.", "23514");
+                            }
+                        }
+                    }
+                }
                 long conversationId;
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     var members = connection.createArrayOf("bigint", memberIds.toArray(new Long[0]));
@@ -125,6 +144,12 @@ public class ConversationRepository {
                     } finally {
                         members.free();
                     }
+                }
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE chat.conversations SET description = ? WHERE conversation_id = ?")) {
+                    statement.setString(1, description);
+                    statement.setLong(2, conversationId);
+                    statement.executeUpdate();
                 }
                 ConversationInfo conversation = findById(connection, actorId, conversationId);
                 if (conversation == null) {
@@ -182,7 +207,7 @@ public class ConversationRepository {
                                       long conversationId) throws SQLException {
         String sql = """
                 SELECT c.conversation_id, c.type, c.created_by, c.created_at,
-                       COALESCE(c.name, '') AS name
+                       COALESCE(c.name, '') AS name, c.description
                 FROM chat.conversations c
                 JOIN chat.conversation_members cm ON c.conversation_id = cm.conversation_id
                 WHERE cm.user_id = ? AND c.conversation_id = ? AND cm.left_at IS NULL
@@ -228,7 +253,7 @@ public class ConversationRepository {
 
         return new ConversationInfo(id, type, result.getLong("created_by"),
                 result.getTimestamp("created_at").toInstant(), result.getString("name"),
-                "", peer, preview, lastMessageAt);
+                result.getString("description"), peer, preview, lastMessageAt);
     }
 
     private UserInfo findPeer(Connection connection, long actorId,

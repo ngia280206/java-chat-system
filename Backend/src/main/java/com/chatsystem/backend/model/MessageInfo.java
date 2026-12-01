@@ -1,6 +1,7 @@
 package com.chatsystem.backend.model;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 
 public class MessageInfo {
@@ -19,14 +20,18 @@ public class MessageInfo {
         this.content = content;
         this.sentAt = sentAt;
     }
+    public long getSequence() {
+        return sequence;
+    }
+
     public Map<String, Object> toMap() {
-        return Map.of(
-                "id", id,
-                "conversationId", conversationId,
-                "senderId", senderId,
-                "sequence", sequence,
-                "content", content,
-                "sentAt", sentAt
-        );
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", id);
+        map.put("conversationId", conversationId);
+        map.put("senderId", senderId);
+        map.put("sequence", sequence);
+        map.put("content", content);
+        map.put("sentAt", sentAt);
+        return map;
     }
 }

@@ -25,6 +25,10 @@ public class ConversationInfo {
         this.lastMessagePreview = lastMessagePreview;
         this.lastMessageAt = lastMessageAt;
     }
+    public String getType() {
+        return type;
+    }
+
     public Map<String, Object> toMap() {
         Map<String, Object> map = new java.util.HashMap<>();
         map.put("id", id);

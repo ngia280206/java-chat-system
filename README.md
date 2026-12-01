@@ -135,3 +135,6 @@ Các bước bật kiểm thử PostgreSQL và chạy nghiệm thu giao diện/S
 
 - [Hướng dẫn backend và nghiệm thu](Backend/README.md)
 - [Biên bản nghiệm thu V2-03](docs/acceptance/V2-03.md)
+- [Kết quả kiểm tra backend V2-05](docs/acceptance/V2-05.md)
+
+Backend đã hỗ trợ request bạn bè, presence, chat riêng và tạo nhóm của V2-05. DB cũ cần chạy `Database/scripts/18_conversation_description.sql` trước khi khởi động backend; các file cài mới/cập nhật tổng hợp đã bao gồm migration này. Phần nối remote service và polling lên giao diện còn theo checklist #25.
