@@ -32,10 +32,4 @@ Seed dùng địa chỉ ví dụ. Để nhận thư từ SMTP thật, đăng ký
 
 **Kiểm thử.** Chạy `.\gradlew.bat test`. Để bật test repository trên PostgreSQL thật, đặt `CHAT_TEST_DB_CONFIG` trỏ tới cấu hình của DB thử đã cài schema. Mỗi test rollback khi kết thúc.
 
-**Nghiệm thu giao diện, SMTP và dữ liệu sau khi mở lại** cần Python 3.9+, `psql` trong PATH (hoặc biến `PSQL`) và tài khoản PostgreSQL có quyền CREATEDB:
-
-```powershell
-python Backend/scripts/account_acceptance.py
-```
-
-Script tạo database tạm, khởi động backend và hộp thư SMTP trên loopback, chạy User hai lần bằng hai JVM, chạy Admin, kiểm tra số dòng nhật ký rồi dọn database. Xem [biên bản nghiệm thu](../docs/acceptance/V2-03.md).
+Xem [biên bản nghiệm thu](../docs/acceptance/V2-03.md).
