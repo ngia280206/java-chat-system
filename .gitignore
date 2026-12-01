@@ -28,8 +28,7 @@ gradle-app.setting
 .classpath
 
 /Frontend/**/bin/
-/Backend/IMPLEMENTATION_CHECKLIST.md
-
+checklist/
 /Backend/config/*.properties
 /Frontend/config/*.properties
 /docs/acceptance/V2-03.md
