@@ -31,6 +31,7 @@
       </StackPane>
       <Region minHeight="15" VBox.vgrow="ALWAYS"/>
       <VBox spacing="12" styleClass="sidebar-footer">
+        <Label fx:id="syncStatus" styleClass="tiny-muted" wrapText="true"/>
         <HBox spacing="12" alignment="CENTER_LEFT">
           <StackPane styleClass="avatar">
             <Label fx:id="currentUserInitials" styleClass="avatar-label"/>

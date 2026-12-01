@@ -31,6 +31,10 @@ public final class GroupInvitationsController {
     private void initialize() {
         com.chatsystem.user.ui.SelectionActions.showWhenSelected(invitationSelectionActions,invitationList);
         invitationList.setItems(groups.getInvitations());
+        if (!groups.supportsManagement()) {
+            invitationList.setPlaceholder(new Label("Group invitations are not available yet."));
+            invitationFeedbackLabel.setText("Choose initial members when creating a group.");
+        }
         invitationList.setCellFactory(x -> new GroupInvitationCell(
                 id -> directory==null?"Group #"+id:directory.getGroup(id).map(com.chatsystem.shared.model.Conversation::getName).orElse("Unknown group"),
                 id -> directory==null?"Account #"+id:directory.getUser(id).map(com.chatsystem.shared.model.UserAccount::getDisplayName).orElse("Unknown account"),

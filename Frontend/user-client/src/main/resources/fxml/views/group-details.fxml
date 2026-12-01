@@ -7,7 +7,8 @@
   <HBox spacing="12" alignment="CENTER_LEFT">
     <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Group details" styleClass="page-title"/><Label text="Manage group information, members, and roles." styleClass="page-subtitle"/></VBox>
     <Button text="Back to groups" onAction="#back" styleClass="secondary-button"/>
-    <Button text="Edit group" onAction="#edit" styleClass="secondary-button"/>
+    <Button text="Open chat" onAction="#openChat" styleClass="secondary-button"/>
+    <Button fx:id="editGroupButton" text="Edit group" onAction="#edit" styleClass="secondary-button"/>
     <Button fx:id="inviteMemberButton" text="Invite members" onAction="#invite" styleClass="primary-button"/>
     <Button fx:id="leaveGroupButton" text="Leave group" onAction="#leave" styleClass="danger-button"/>
   </HBox>

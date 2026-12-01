@@ -50,15 +50,14 @@ public final class NewConversationDialogController {
             feedbackLabel.setText("Choose a recipient");
             return;
         }
-        var r = chat.startConversation(user.getId());
-        if (r.isSuccess()) {
-            var c = r.value().orElseThrow();
-            recipientChoice.getScene().getWindow().hide();
-            nav.navigate(ViewRequest.conversation(UserRoute.CHAT_PRIVATE, c.getId()));
-        } else {
-            feedbackLabel.setText(r.errors().get(0).message());
-    
-        }}
+        com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Opening conversation…",
+                () -> chat.startConversation(user.getId()), r -> {
+                    if (r.isSuccess()) {
+                        recipientChoice.getScene().getWindow().hide();
+                        nav.navigate(ViewRequest.conversation(UserRoute.CHAT_PRIVATE, r.value().orElseThrow().getId()));
+                    } else feedbackLabel.setText(r.errors().get(0).message());
+                });
+    }
 
     @FXML
     private void cancel() {

@@ -12,6 +12,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GroupWorkflowControllerTest extends JavaFxTestSupport {
 
+    @Test void creatingGroupKeepsMembersChosenAcrossDifferentSearches() throws Exception {
+        workflow((context, stage, navigator) -> {
+            navigator.navigate(ViewRequest.of(UserRoute.GROUP_MANAGEMENT));
+            click(stage, "createGroupButton");
+            Window dialog = dialog(stage);
+            @SuppressWarnings("unchecked")
+            ListView<com.chatsystem.shared.model.UserAccount> members = (ListView<com.chatsystem.shared.model.UserAccount>) dialog.getScene().lookup("#memberList");
+            var first = members.getItems().get(0);
+            var second = members.getItems().get(1);
+            members.getSelectionModel().select(first);
+            text(dialog, "memberSearchField").setText("no-matching-account");
+            assertTrue(label(dialog, "chosenMembersLabel").getText().contains(first.getUsername()));
+            text(dialog, "memberSearchField").setText(second.getUsername());
+            members.getSelectionModel().select(second);
+            text(dialog, "groupNameField").setText("Chosen across searches");
+            click(dialog, "submitCreateGroupButton");
+            var group = context.groups().getGroups().stream().filter(value -> value.getName().equals("Chosen across searches")).findFirst().orElseThrow();
+            assertEquals(java.util.Set.of(first.getId(), second.getId(), context.session().getCurrentUser().getId()),
+                    context.groups().getMembers(group.getId()).stream().map(com.chatsystem.shared.model.ConversationMember::getUserId)
+                            .collect(java.util.stream.Collectors.toSet()));
+        });
+    }
+
     @Test
     void createEditRoleRemoveAndLeaveRespectValidationAndConfirmation() throws Exception {
         workflow((context, stage, navigator) -> {

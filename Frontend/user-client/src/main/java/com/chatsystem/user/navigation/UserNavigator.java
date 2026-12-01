@@ -87,6 +87,7 @@ public final class UserNavigator {
     }
 
     public void navigate(ViewRequest request) {
+        if (request.route().profile() != UserRoute.WindowProfile.ASSISTANT) context.chat().clearSelection();
         visibleChat = null;
         Objects.requireNonNull(request);
         var profile = request.route().profile();
@@ -110,6 +111,7 @@ public final class UserNavigator {
                 shellController = (UserShellController) loaded.controller();
             }
             shellController.show(request, routeContent(request));
+            shellController.showSync(context.sync());
             if (stage.getScene() == null || stage.getScene().getRoot() != shell) setScene(stage, shell, profile);
         } else {
             setScene(stage, routeContent(request), profile);

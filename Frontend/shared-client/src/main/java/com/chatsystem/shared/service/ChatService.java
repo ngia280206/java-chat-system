@@ -31,4 +31,6 @@ public interface ChatService {
     List<Message> searchMessages(long conversationId, String query);
     ValidationResult<Void> hideMessage(long messageId);
     ValidationResult<Void> clearHistory(long conversationId);
+    default ValidationResult<Void> loadOlderMessages(long conversationId) { return ValidationResult.success(null); }
+    default void clearSelection() { }
 }

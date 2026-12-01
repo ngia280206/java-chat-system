@@ -16,6 +16,10 @@ public final class MessageSearchController {
     private final ChatService chat;
     private final UserNavigator navigator;
     private long conversationId;
+    private com.chatsystem.shared.service.SocialService social;
+    private com.chatsystem.shared.session.UserSession session;
+    private long searchRevision;
+    @FXML private Label searchFeedbackLabel;
     @FXML
     private TextField queryField;
     @FXML
@@ -32,9 +36,18 @@ public final class MessageSearchController {
         this.navigator = Objects.requireNonNull(navigator);
     }
 
+    public MessageSearchController(ChatService chat, com.chatsystem.shared.service.SocialService social,
+                                    com.chatsystem.shared.session.UserSession session, UserNavigator navigator) {
+        this(chat, navigator); this.social = social; this.session = session;
+    }
+
     @FXML
     private void initialize() {
-        resultList.setCellFactory(ignored -> new com.chatsystem.user.ui.cell.MessageBubble());
+        resultList.setCellFactory(ignored -> social == null ? new com.chatsystem.user.ui.cell.MessageBubble()
+                : new com.chatsystem.user.ui.cell.MessageBubble(session.getCurrentUser().getId(),
+                        id -> social.findUser(id).map(com.chatsystem.shared.model.UserAccount::getDisplayName).orElse("Account #" + id), null, null,
+                        id -> social.findUser(id).orElse(null)));
+        resultList.setPlaceholder(new Label("No matching messages"));
         DisabledControlSupport.install(imagesButton, imagesWrapper, "Image search is unavailable because attachments are not supported in this demo.");
         DisabledControlSupport.install(linksButton, linksWrapper, "Link-specific filtering is unavailable; use message text search.");
         DisabledControlSupport.install(filesButton, filesWrapper, "File search is unavailable because attachments are not supported in this demo.");
@@ -72,9 +85,19 @@ public final class MessageSearchController {
     @FXML
     private void search() {
         var scope = conversationScope.getSelectionModel().getSelectedItem();
-        var results = scope == null ? chat.getConversations().stream().flatMap(c -> chat.searchMessages(c.getId(), queryField.getText()).stream()).sorted(Comparator.comparing(Message::getSentAt).reversed()).toList()
-                : chat.searchMessages(scope.getId(), queryField.getText());
-        resultList.setItems(FXCollections.observableArrayList(results));
+        String query = queryField.getText();
+        var ids = scope == null ? chat.getConversations().stream().map(com.chatsystem.shared.model.Conversation::getId).toList() : java.util.List.of(scope.getId());
+        long revision = ++searchRevision;
+        com.chatsystem.user.ui.ServiceTasks.run(chat, searchFeedbackLabel, "Searching…", () -> {
+            java.util.List<Message> results = new java.util.ArrayList<>();
+            for (long id : ids) results.addAll(chat.searchMessages(id, query));
+            results.sort(Comparator.comparing(Message::getSentAt).reversed());
+            return results;
+        }, results -> {
+            if (revision != searchRevision) return;
+            resultList.setItems(FXCollections.observableArrayList(results));
+            searchFeedbackLabel.setText(results.isEmpty() ? "No matching messages" : "");
+        });
     }
 
     @FXML

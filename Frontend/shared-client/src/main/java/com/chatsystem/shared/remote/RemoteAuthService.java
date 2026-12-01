@@ -234,7 +234,17 @@ public class RemoteAuthService implements AuthService {
         user.updatePersonalDetails((String) userData.get("address"),
                 birth == null ? null : java.time.LocalDate.parse(birth),
                 gender == null || gender.isBlank() ? "Not specified" : gender);
+        user.setOnline(Boolean.TRUE.equals(userData.get("online")));
         return user;
+    }
+
+    public void expireSession(String expectedToken) {
+        publish.accept(() -> {
+            if (Objects.equals(token, expectedToken)) {
+                token = null;
+                current.set(null);
+            }
+        });
     }
 
     private static String requiredText(Map<?, ?> data, String field) {

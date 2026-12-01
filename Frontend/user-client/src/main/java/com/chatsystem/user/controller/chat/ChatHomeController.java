@@ -22,6 +22,7 @@ public final class ChatHomeController {
     private FilteredList<Conversation> filtered;
     private FilterMode filterMode = FilterMode.ALL;
     private enum FilterMode { ALL, UNREAD, GROUPS }
+    private final javafx.beans.value.ChangeListener<Number> unreadChanges = (o, a, count) -> { refreshFilter(); conversationList.refresh(); };
 
     public ChatHomeController(ChatService chat, UserNavigator navigator) {
         this.chat = Objects.requireNonNull(chat); this.navigator = Objects.requireNonNull(navigator);
@@ -33,6 +34,7 @@ public final class ChatHomeController {
         conversationList.setItems(filtered);
         conversationList.setCellFactory(ignored -> new ConversationCell(chat));
         conversationSearchField.textProperty().addListener((o, a, text) -> refreshFilter());
+        chat.unreadCountProperty().addListener(new javafx.beans.value.WeakChangeListener<>(unreadChanges));
         refreshFilter();
         conversationList.setOnMouseClicked(event -> openSelectedConversation());
         conversationList.setOnKeyPressed(event -> { if (event.getCode() == javafx.scene.input.KeyCode.ENTER) openSelectedConversation(); });
@@ -41,7 +43,6 @@ public final class ChatHomeController {
     @FXML private void openSelectedConversation() {
         Conversation selected = conversationList.getSelectionModel().getSelectedItem();
         if (selected == null) return;
-        chat.selectConversation(selected.getId());
         navigator.navigate(ViewRequest.conversation(selected.getType() == ConversationType.GROUP
                 ? UserRoute.CHAT_GROUP : UserRoute.CHAT_PRIVATE, selected.getId()));
     }

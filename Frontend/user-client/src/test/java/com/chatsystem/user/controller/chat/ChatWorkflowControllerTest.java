@@ -129,6 +129,9 @@ class ChatWorkflowControllerTest extends JavaFxTestSupport {
             var names=w.stage.getScene().getRoot().lookupAll(".message-sender").stream().map(node -> ((Label)node).getText()).toList();
             assertTrue(names.stream().anyMatch(name -> name.equals("You")));
             assertTrue(names.stream().anyMatch(name -> !name.startsWith("Member #") && !name.equals("You")));
+            var messageList = w.control("messageList", ListView.class);
+            assertTrue(messageList.lookupAll(".scroll-bar").stream().map(ScrollBar.class::cast)
+                    .filter(bar -> bar.getOrientation() == javafx.geometry.Orientation.HORIZONTAL).noneMatch(Node::isVisible));
         }});
     }
 

@@ -43,17 +43,19 @@ public final class FriendRequestsController {
         });
         incomingList.setPlaceholder(new Label("No matching incoming requests"));
         outgoingList.setPlaceholder(new Label("No matching sent requests"));
-        incomingList.setCellFactory(ignored -> new FriendRequestCell("Accept", request -> apply(social.acceptRequest(request.getId()), "Request accepted"), "Decline", request -> apply(social.rejectRequest(request.getId()), "Request declined"), request -> displayName(request.getSenderId())));
+        incomingList.setCellFactory(ignored -> new FriendRequestCell("Accept", request -> apply(() -> social.acceptRequest(request.getId()), "Request accepted"), "Decline", request -> apply(() -> social.rejectRequest(request.getId()), "Request declined"), request -> displayName(request.getSenderId())));
         outgoingList.setCellFactory(ignored -> new FriendRequestCell("Cancel request", this::requestCancel, null, null, request -> displayName(request.getReceiverId())));
     }
     private String displayName(long id) {
-        return directory==null?"Account #"+id:directory.getUser(id).map(UserAccount::getDisplayName).orElse("Unknown account");
+        return social.findUser(id).or(() -> directory == null ? java.util.Optional.empty() : directory.getUser(id))
+                .map(UserAccount::getDisplayName).orElse("Account #" + id);
     }
     private boolean matches(long id,String query) {
         if (query.isEmpty()) return true;
-        if(directory==null) return Long.toString(id).contains(query);
-        return directory.getUser(id).map(u->u.getDisplayName().toLowerCase(Locale.ROOT).contains(query)
-                ||u.getUsername().toLowerCase(Locale.ROOT).contains(query)).orElse(false);
+        String needle = query.replaceFirst("^@", "");
+        return social.findUser(id).or(() -> directory == null ? java.util.Optional.empty() : directory.getUser(id))
+                .map(u->u.getDisplayName().toLowerCase(Locale.ROOT).contains(needle)
+                ||u.getUsername().toLowerCase(Locale.ROOT).contains(needle)).orElse(false);
     }
     @FXML private void accept() { run(incomingList, social::acceptRequest, "Request accepted"); }
     @FXML private void decline() { run(incomingList, social::rejectRequest, "Request declined"); }
@@ -65,13 +67,22 @@ public final class FriendRequestsController {
         if (pendingCancellation == null) { feedback("Choose a sent request"); return; }
         requestConfirmationBar.setManaged(true); requestConfirmationBar.setVisible(true);
     }
-    @FXML private void confirmCancel() { if (pendingCancellation != null) apply(social.cancelRequest(pendingCancellation.getId()), "Request cancelled"); cancelDecision(); }
+    @FXML private void confirmCancel() {
+        if (pendingCancellation != null) {
+            long id = pendingCancellation.getId();
+            apply(() -> social.cancelRequest(id), "Request cancelled");
+        }
+        cancelDecision();
+    }
     @FXML private void cancelDecision() { pendingCancellation = null; requestConfirmationBar.setManaged(false); requestConfirmationBar.setVisible(false); }
     @FXML private void back() { navigator.navigate(ViewRequest.of(UserRoute.FRIENDS)); }
     private void run(ListView<FriendRequest> list, LongFunction<ValidationResult<Void>> action, String success) {
         FriendRequest request = list.getSelectionModel().getSelectedItem(); if (request == null) { feedback("Choose a request"); return; }
-        apply(action.apply(request.getId()), success);
+        apply(() -> action.apply(request.getId()), success);
     }
-    private void apply(ValidationResult<Void> result, String success) { feedback(result.isSuccess() ? success : result.errors().get(0).message()); }
+    private void apply(java.util.function.Supplier<ValidationResult<Void>> action, String success) {
+        com.chatsystem.user.ui.ServiceTasks.run(social, requestFeedbackLabel, "Updating request…", action,
+                result -> feedback(result.isSuccess() ? success : result.errors().get(0).message()));
+    }
     private void feedback(String text) { requestFeedbackLabel.setText(text); }
 }

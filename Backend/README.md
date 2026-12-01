@@ -30,7 +30,7 @@ Seed dùng địa chỉ ví dụ. Để nhận thư từ SMTP thật, đăng ký
 
 **Hợp đồng tài khoản.** Mỗi dòng TCP là một JSON UTF-8. Request chứa `requestId/type/token/payload`, response chứa `requestId/success/data/errorCode/message`. `LOGIN` và `ADMIN_LOGIN` trả token và user; server kiểm tra quyền ADMIN trước khi cấp token cho Admin. Một lần xác thực thành công ghi một dòng `login_history`. Lần đăng nhập thành công đầu tiên của mỗi tiến trình client gửi `APP_OPEN`. Token có hạn một giờ, đăng xuất thu hồi token. Khôi phục gửi mật khẩu mới qua SMTP, rollback hash khi SMTP từ chối và thu hồi các phiên sau khi đổi thành công.
 
-**Backend V2-05.** `RequestRouter` xử lý thêm các request bạn bè, chat, nhóm và presence theo `checklist/ISSUE_25_CHECKLIST.md`. Danh tính người gọi lấy từ token; không nhận actor/sender ID từ payload. Tin nhắn, quan hệ và nhóm lưu trong PostgreSQL. Frontend chat/xã hội vẫn cần nối remote service theo phần frontend của checklist.
+**Backend V2-05.** `RequestRouter` xử lý thêm các request bạn bè, chat, nhóm và presence theo `checklist/ISSUE_25_CHECKLIST.md`. Danh tính người gọi lấy từ token; không nhận actor/sender ID từ payload. Tin nhắn, quan hệ và nhóm lưu trong PostgreSQL. User Client đã nối remote service và polling cho phần bạn bè, chat và tạo nhóm của checklist.
 
 DB đã cài schema trước V2-05 cần chạy migration sau trước khi khởi động backend:
 
@@ -55,4 +55,4 @@ $env:CHAT_TEST_DB_CONFIG = 'D:\path\to\test-database.properties'
 .\gradlew.bat :backend:test
 ```
 
-DB thử cần cài schema hiện tại, gồm migration 18. Test repository mới giữ các commit trong transaction kiểm thử, kiểm tra deferred constraint và rollback dữ liệu khi kết thúc. Xem [kết quả kiểm tra V2-05 backend](../docs/acceptance/V2-05.md) cho phạm vi đã xác minh và phần nghiệm thu hai giao diện còn lại.
+DB thử cần cài schema hiện tại, gồm migration 18. Test repository mới giữ các commit trong transaction kiểm thử, kiểm tra deferred constraint và rollback dữ liệu khi kết thúc. Xem [kết quả kiểm tra V2-05](../docs/acceptance/V2-05.md) cho kết quả backend và kiểm tra hai cửa sổ JavaFX với PostgreSQL.

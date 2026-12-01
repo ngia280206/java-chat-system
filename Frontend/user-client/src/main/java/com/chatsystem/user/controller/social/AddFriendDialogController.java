@@ -32,14 +32,17 @@ public final class AddFriendDialogController {
     }
     @FXML private void submit(){UserAccount target=resultsList.getSelectionModel().getSelectedItem();
         if(target==null){feedbackLabel.setText("Choose an account from search results");return;}
-        var r=social.sendRequest(target.getId());feedbackLabel.setText(r.isSuccess()?"Friend request sent":r.errors().get(0).message());}
+        com.chatsystem.user.ui.ServiceTasks.run(social, feedbackLabel, "Sending request…",
+                () -> social.sendRequest(target.getId()), r -> feedbackLabel.setText(r.isSuccess()?"Friend request sent":r.errors().get(0).message()));}
     @FXML private void chat(){UserAccount target=resultsList.getSelectionModel().getSelectedItem();
         if(target==null){feedbackLabel.setText("Choose an account");return;}
         if(chat==null||nav==null){feedbackLabel.setText("Chat is unavailable in this preview");return;}
-        var r=chat.startConversation(target.getId());
-        if(!r.isSuccess()){feedbackLabel.setText(r.errors().get(0).message());return;}
-        resultsList.getScene().getWindow().hide();
-        nav.navigate(ViewRequest.conversation(UserRoute.CHAT_PRIVATE,r.value().orElseThrow().getId()));
+        com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Opening conversation…",
+                () -> chat.startConversation(target.getId()), r -> {
+                    if(!r.isSuccess()){feedbackLabel.setText(r.errors().get(0).message());return;}
+                    resultsList.getScene().getWindow().hide();
+                    nav.navigate(ViewRequest.conversation(UserRoute.CHAT_PRIVATE,r.value().orElseThrow().getId()));
+                });
     }
     @FXML private void group(){UserAccount target=resultsList.getSelectionModel().getSelectedItem();
         if(target==null){feedbackLabel.setText("Choose an account");return;}
