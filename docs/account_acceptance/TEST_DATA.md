@@ -216,3 +216,8 @@ Within default registration results, name order is Ben, Cora, Dan, Eva; newest i
 | Recreate database / identical statistics | PASS; byte-identical baseline files, SHA-256 recorded above |
 | Runtime-date activity | 7 active users; Ada/Ben/Cora/Dan chat counts 2/2, 1/1, 1/2, 1/0 (people/groups); Eva/Finn excluded |
 | Application authentication and acceptance | NOT EXECUTED — backend adapter/authenticator absent |
+
+
+Password123!
+Testing123!
+!PSY5sjX&U5l
