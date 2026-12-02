@@ -18,6 +18,28 @@ class RemoteChatServiceTest {
     private final RemoteChatService chat = new RemoteChatService(client, token::get, social, Runnable::run, () -> 1L);
     private final List<Map<String, Object>> stored = new ArrayList<>();
 
+    @Test void unchangedConversationPollDoesNotInvalidateRowsButNewPreviewDoes() throws Exception {
+        client.handler = request -> Map.of("conversations", List.of(
+                RemoteTestClient.conversation(10, "DIRECT"), RemoteTestClient.conversation(11, "GROUP")));
+        chat.refreshConversations();
+        var conversation = chat.getConversations().get(0);
+        var updates = new java.util.concurrent.atomic.AtomicInteger();
+        chat.getConversations().addListener((javafx.collections.ListChangeListener<com.chatsystem.shared.model.Conversation>) c -> updates.incrementAndGet());
+        chat.refreshConversations();
+        chat.refreshConversations();
+        assertEquals(0, updates.get(), "Unchanged timestamps must not rebuild conversation graphics");
+        client.handler = request -> {
+            var changed = new HashMap<>(RemoteTestClient.conversation(10, "DIRECT"));
+            changed.put("lastMessagePreview", "New reply");
+            changed.put("lastMessageAt", "2026-01-01T00:00:02Z");
+            return Map.of("conversations", List.of(changed));
+        };
+        chat.refreshConversations();
+        assertSame(conversation, chat.getConversations().get(0));
+        assertEquals("New reply", conversation.getLastMessagePreview());
+        assertTrue(updates.get() > 0);
+    }
+
     private Map<String, Object> reply(ApiRequest request) {
         if (request.getType().equals("CONVERSATIONS")) return Map.of("conversations", List.of(RemoteTestClient.conversation(10, "DIRECT")));
         if (request.getType().equals("MESSAGES")) {

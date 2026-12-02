@@ -75,7 +75,7 @@ class RemoteSocialServiceTest {
         assertEquals(1, delayed.getFriends().size());
     }
 
-    @Test void resolvingRequestUpdatesExistingRequestAndKeepsHistory() throws Exception {
+    @Test void resolvingRequestRemovesItFromPendingListWithoutDiscardingItsFinalState() throws Exception {
         client.handler = request -> state(false);
         social.refresh();
         var received = social.getIncomingRequests().get(0);
@@ -88,9 +88,51 @@ class RemoteSocialServiceTest {
             return next;
         };
         assertTrue(social.acceptRequest(8).isSuccess());
-        assertSame(received, social.getIncomingRequests().get(0));
+        assertTrue(social.getIncomingRequests().isEmpty());
         assertEquals(com.chatsystem.shared.model.status.FriendRequestStatus.ACCEPTED, received.getStatus());
         assertNotNull(received.getRespondedAt());
+    }
+
+    @Test void resolvedHistoryIsExcludedFromBothPendingLists() throws Exception {
+        client.handler = request -> {
+            Map<String, Object> next = new HashMap<>(state(false));
+            List<Map<String, Object>> requests = new ArrayList<>();
+            for (String status : List.of("PENDING", "ACCEPTED", "REJECTED", "CANCELLED")) {
+                Map<String, Object> item = new HashMap<>(Map.of("id", requests.size() + 8,
+                        "senderId", 3, "receiverId", 1, "createdAt", "2026-01-01T00:00:00Z", "status", status));
+                if (!status.equals("PENDING")) item.put("respondedAt", "2026-01-01T00:01:00Z");
+                requests.add(item);
+            }
+            next.put("incomingRequests", requests);
+            next.put("outgoingRequests", requests);
+            return next;
+        };
+        social.refresh();
+        assertEquals(List.of(8L), social.getIncomingRequests().stream().map(r -> r.getId()).toList());
+        assertEquals(List.of(8L), social.getOutgoingRequests().stream().map(r -> r.getId()).toList());
+    }
+
+    @Test void unchangedSnapshotDoesNotInvalidateFriendRowsButRealChangesStillPublish() throws Exception {
+        client.handler = request -> {
+            Map<String, Object> next = new HashMap<>(state(true));
+            var friend = RemoteTestClient.user(2, new String("Friend"), true);
+            friend.put("username", new String("user2"));
+            next.put("users", List.of(RemoteTestClient.user(1, "Me", true), friend,
+                    RemoteTestClient.user(3, "Sender", false)));
+            return next;
+        };
+        social.refresh();
+        var friend = social.getFriends().get(0);
+        var updates = new java.util.concurrent.atomic.AtomicInteger();
+        social.getFriends().addListener((javafx.collections.ListChangeListener<com.chatsystem.shared.model.UserAccount>) c -> updates.incrementAndGet());
+        social.refresh();
+        social.refresh();
+        assertEquals(0, updates.get(), "Identical polling responses must not redraw friend action buttons");
+        client.handler = request -> state(false);
+        social.refresh();
+        assertSame(friend, social.getFriends().get(0));
+        assertFalse(friend.isOnline());
+        assertTrue(updates.get() > 0);
     }
 
     @Test void anActionQueuedForTheOldIdentityCannotUseTheNewIdentitiesToken() {
