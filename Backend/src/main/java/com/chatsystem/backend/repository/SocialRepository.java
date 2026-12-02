@@ -152,7 +152,7 @@ public class SocialRepository {
                 SELECT fr.request_id, fr.sender_id, fr.receiver_id,
                        fr.status, fr.created_at, fr.responded_at
                 FROM chat.friend_requests fr
-                WHERE fr.receiver_id = ?
+                WHERE fr.receiver_id = ? and fr.status = 'PENDING'
                 ORDER BY fr.created_at DESC, fr.request_id DESC
                 """;
         try (Connection connection = factory.getConnection();
@@ -172,7 +172,7 @@ public class SocialRepository {
                 SELECT fr.request_id, fr.sender_id, fr.receiver_id,
                        fr.status, fr.created_at, fr.responded_at
                 FROM chat.friend_requests fr
-                WHERE fr.sender_id = ?
+                WHERE fr.sender_id = ? and fr.status = 'PENDING'
                 ORDER BY fr.created_at DESC, fr.request_id DESC
                 """;
         try (Connection connection = factory.getConnection();
