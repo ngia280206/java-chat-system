@@ -107,8 +107,16 @@ public final class RemoteChatService extends RemoteService implements ChatServic
             conversation = incoming;
             conversations.add(conversation);
         } else {
-            conversation.updateDetails(incoming.getName(), incoming.getDescription());
-            conversation.updatePreview(incoming.getLastMessagePreview(), incoming.getLastMessageAt());
+            if (!Objects.equals(conversation.getName(), incoming.getName())
+                    || !Objects.equals(conversation.getDescription(), incoming.getDescription())) {
+                conversation.updateDetails(incoming.getName(), incoming.getDescription());
+            }
+            // Parsed Instants have different identities even when the server data is unchanged.
+            // Reassigning them invalidates list rows on every background poll.
+            if (!Objects.equals(conversation.getLastMessagePreview(), incoming.getLastMessagePreview())
+                    || !Objects.equals(conversation.getLastMessageAt(), incoming.getLastMessageAt())) {
+                conversation.updatePreview(incoming.getLastMessagePreview(), incoming.getLastMessageAt());
+            }
         }
         if (data.get("peer") instanceof Map<?, ?> peerData) {
             UserAccount peer = RemoteAuthService.mapUser(peerData);
@@ -312,7 +320,10 @@ public final class RemoteChatService extends RemoteService implements ChatServic
     }
 
     private void sortConversations() {
-        FXCollections.sort(conversations, Comparator.comparing(Conversation::getLastMessageAt).reversed().thenComparingLong(Conversation::getId));
+        var order = Comparator.comparing(Conversation::getLastMessageAt).reversed().thenComparingLong(Conversation::getId);
+        if (!conversations.equals(conversations.stream().sorted(order).toList())) {
+            FXCollections.sort(conversations, order);
+        }
     }
 
     public void clear() {

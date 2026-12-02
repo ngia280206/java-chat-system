@@ -138,7 +138,8 @@ public final class RemoteSocialService extends RemoteService implements SocialSe
             if (existing == null) existing = item;
             else if (existing.getStatus() != item.getStatus() && item.getStatus() != FriendRequestStatus.PENDING)
                 existing.respond(item.getStatus(), item.getRespondedAt());
-            merged.add(existing);
+            // SOCIAL_STATE may include request history; these lists drive pending actions.
+            if (existing.getStatus() == FriendRequestStatus.PENDING) merged.add(existing);
         }
         if (!target.equals(merged)) target.setAll(merged);
     }
