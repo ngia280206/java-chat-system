@@ -7,20 +7,29 @@ import java.util.List;
 import java.util.Map;
 
 import com.chatsystem.backend.model.ConversationInfo;
+import com.chatsystem.backend.model.EncryptedPayload;
 import com.chatsystem.backend.model.MessageInfo;
 import com.chatsystem.backend.model.UserAccount;
 import com.chatsystem.backend.repository.ConversationRepository;
 import com.chatsystem.backend.repository.MessageRepository;
+import com.chatsystem.backend.repository.GroupKeyRepository;
 
 public class ChatService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final SessionService sessions;
+    private final GroupKeyRepository keys;
 
     public ChatService(ConversationRepository conversations, MessageRepository messages, SessionService sessions) {
+        this(conversations, messages, sessions, null);
+    }
+
+    public ChatService(ConversationRepository conversations, MessageRepository messages, SessionService sessions,
+                       GroupKeyRepository keys) {
         this.conversations = conversations;
         this.messages = messages;
         this.sessions = sessions;
+        this.keys = keys;
     }
 
     public List<ConversationInfo> getConversations(String token) throws SQLException {
@@ -44,6 +53,32 @@ public class ChatService {
             throw new IllegalArgumentException("Message content cannot be empty.");
         }
         return messages.send(user.getId(), conversationId, content);
+    }
+
+    public MessageInfo sendEncryptedMessage(String token, long groupId, EncryptedPayload payload) throws SQLException {
+        UserAccount user = requireUser(token);
+        requireMember(user.getId(), groupId);
+        ConversationInfo group = conversations.findById(user.getId(), groupId);
+        if (group == null) {
+            throw new SQLException("Current membership is required.", "42501");
+        }
+        if (!"GROUP".equals(group.getType()) || !"E2EE".equals(group.getEncryptionMode())) {
+            throw new IllegalArgumentException("Choose an encrypted group conversation.");
+        }
+        if (payload == null || payload.getCiphertext() == null || payload.getCiphertext().length < 16
+                || payload.getNonce() == null || payload.getNonce().length != 12 || payload.getKeyVersion() <= 0) {
+            throw new IllegalArgumentException("Ciphertext with an authentication tag, a 12-byte nonce and a positive key version are required.");
+        }
+        long deviceId = sessions.requireVerifiedDevice(token);
+        if (keys == null) {
+            throw new IllegalStateException("Group key repository is not configured.");
+        }
+        if (keys.findCurrentVersion(groupId) != payload.getKeyVersion()) {
+            throw new SQLException("Group key version has changed. Reload the group.", "23505");
+        }
+        keys.findForDevice(user.getId(), deviceId, groupId, payload.getKeyVersion());
+        // The repository rechecks membership and the current key inside the send transaction.
+        return messages.sendEncrypted(user.getId(), groupId, payload);
     }
 
     public List<MessageInfo> getHistory(String token, long conversationId, int limit,
@@ -113,6 +148,22 @@ public class ChatService {
         }
         // The database verifies membership and visibility before hiding the message.
         messages.hide(user.getId(), messageId);
+    }
+
+    public void hideMessages(String token, long conversationId, List<Long> ids) throws SQLException {
+        UserAccount user = requireUser(token);
+        requireMember(user.getId(), conversationId);
+        if (ids == null || ids.isEmpty()) {
+            throw new IllegalArgumentException("Select at least one message to hide.");
+        }
+        var selected = new java.util.LinkedHashSet<Long>();
+        for (Long id : ids) {
+            if (id == null || id <= 0) {
+                throw new IllegalArgumentException("Invalid message ID.");
+            }
+            selected.add(id);
+        }
+        messages.hideMany(user.getId(), conversationId, new ArrayList<>(selected));
     }
 
     public void clearHistory(String token, long conversationId) throws SQLException {
