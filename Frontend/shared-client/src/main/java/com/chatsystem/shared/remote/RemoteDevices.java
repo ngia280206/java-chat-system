@@ -40,7 +40,12 @@ public final class RemoteDevices {
 
         synchronized void verify(RemoteService api, Scope scope) throws IOException, GeneralSecurityException {
             if (device != 0) return;
-            if (pair == null) pair = store.loadOrCreate(user);
+            if (pair == null) {
+                try { pair = store.loadOrCreate(user); }
+                catch (IOException e) {
+                    throw new RemoteException("DEVICE_STORAGE", "Không thể mở kho khóa riêng của tài khoản trên máy này.");
+                }
+            }
             var challenge = api.request(scope, "DEVICE_REGISTER", Map.of("publicKey", encode(pair.getPublic().getEncoded())));
             if (!"RSA-OAEP-256".equals(challenge.get("algorithm"))) throw new IOException("Unknown device challenge");
             byte[] answer = crypto.openChallenge(RemoteData.bytes(challenge, "encryptedChallenge"), pair.getPrivate());
@@ -131,8 +136,8 @@ public final class RemoteDevices {
                 "ciphertext", encode(encrypted.ciphertext()));
     }
 
-    Message decrypt(RemoteService api, Scope scope, Message message) throws IOException {
-        if (message.getPayload() == null) return message;
+    Message decrypt(RemoteService api, Scope scope, Message message, Set<Integer> unavailableVersions) throws IOException {
+        if (unavailableVersions.contains(message.getPayload().keyVersion())) return message;
         try {
             Login local = verified(api, scope);
             long group = message.getConversationId();
@@ -141,6 +146,7 @@ public final class RemoteDevices {
             return message.decrypted(crypto.decrypt(group, message.getSenderId(), payload, key));
         } catch (RemoteException e) {
             if (!"FORBIDDEN".equals(e.getCode())) throw e;
+            unavailableVersions.add(message.getPayload().keyVersion());
         } catch (GeneralSecurityException | IllegalArgumentException invalid) {
             // An unavailable key or damaged ciphertext affects only this message.
         }

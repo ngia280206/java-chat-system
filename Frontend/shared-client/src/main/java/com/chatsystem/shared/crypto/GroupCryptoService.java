@@ -10,8 +10,12 @@ import javax.crypto.*;
 import javax.crypto.spec.*;
 
 public final class GroupCryptoService {
-    private static final OAEPParameterSpec OAEP = new OAEPParameterSpec(
+    private static final OAEPParameterSpec DEVICE_CHALLENGE = new OAEPParameterSpec(
             "SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT);
+    // Verification returns its decrypted challenge to the server. Envelopes must use a distinct label.
+    private static final OAEPParameterSpec GROUP_ENVELOPE = new OAEPParameterSpec(
+            "SHA-256", "MGF1", MGF1ParameterSpec.SHA256,
+            new PSource.PSpecified("java-chat/group-key/v1".getBytes(StandardCharsets.US_ASCII)));
     private final SecureRandom random = new SecureRandom();
 
     public SecretKey generateGroupKey() throws GeneralSecurityException {
@@ -22,18 +26,20 @@ public final class GroupCryptoService {
 
     public byte[] wrapKey(SecretKey key, PublicKey recipient) throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPPadding");
-        cipher.init(Cipher.WRAP_MODE, recipient, OAEP, random);
+        cipher.init(Cipher.WRAP_MODE, recipient, GROUP_ENVELOPE, random);
         return cipher.wrap(key);
     }
 
     public byte[] openChallenge(byte[] encrypted, PrivateKey localKey) throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPPadding");
-        cipher.init(Cipher.DECRYPT_MODE, localKey, OAEP);
+        cipher.init(Cipher.DECRYPT_MODE, localKey, DEVICE_CHALLENGE);
         return cipher.doFinal(encrypted);
     }
 
     public SecretKey unwrapKey(byte[] wrappedKey, PrivateKey localKey) throws GeneralSecurityException {
-        byte[] raw = openChallenge(wrappedKey, localKey);
+        Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPPadding");
+        cipher.init(Cipher.DECRYPT_MODE, localKey, GROUP_ENVELOPE);
+        byte[] raw = cipher.doFinal(wrappedKey);
         try {
             if (raw.length != 32) throw new InvalidKeyException("Invalid group key length");
             return new SecretKeySpec(raw, "AES");

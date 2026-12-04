@@ -250,7 +250,7 @@ public final class RemoteChatService extends RemoteService implements ChatServic
             Map<String, Object> sent = encrypted
                     ? request(scope, "MESSAGE_SEND_ENCRYPTED", devices().encrypt(this, scope, id, content))
                     : request(scope, "MESSAGE_SEND", Map.of("conversationId", id, "content", content));
-            Message result = readMessage(scope, id, sent);
+            Message result = readMessage(scope, id, sent, new HashSet<>());
             apply(scope, () -> {
                 merge(id, List.of(result));
                 Conversation conversation = byId.get(id);
@@ -377,16 +377,22 @@ public final class RemoteChatService extends RemoteService implements ChatServic
         return visible.get();
     }
 
-    private Message readMessage(Scope scope, long id, Map<?, ?> data) throws IOException {
+    private Message readMessage(Scope scope, long id, Map<?, ?> data, Set<Integer> unavailableVersions) throws IOException {
         Message message = RemoteData.message(data);
         if (id != message.getConversationId()) throw new IOException("Unexpected conversation");
-        if (message.getPayload() == null) return message;
-        return devices().decrypt(this, scope, message);
+        if (message.getPayload() != null) return devices().decrypt(this, scope, message, unavailableVersions);
+        Conversation conversation = byId.get(id);
+        if (conversation != null && conversation.isEncrypted() && message.isReadable()) {
+            return new Message(message.getId(), id, message.getSenderId(), message.getSequence(),
+                    "Unable to decrypt this message", message.getSentAt(), null, false);
+        }
+        return message;
     }
 
     private List<Message> mapMessages(Scope scope, long id, Map<?, ?> data) throws IOException {
         List<Message> result = new ArrayList<>();
-        for (Object value : list(data, "messages")) result.add(readMessage(scope, id, object(value)));
+        Set<Integer> unavailableVersions = new HashSet<>();
+        for (Object value : list(data, "messages")) result.add(readMessage(scope, id, object(value), unavailableVersions));
         result.sort(Comparator.comparingLong(Message::getSequence));
         return result;
     }
