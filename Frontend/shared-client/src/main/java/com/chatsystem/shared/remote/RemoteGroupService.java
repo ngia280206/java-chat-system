@@ -131,7 +131,7 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
         try {
             Scope scope = scope();
             request(scope, "GROUP_UPDATE", Map.of("groupId", id, "name", name, "description", description == null ? "" : description));
-            chat.withSession(scope.token(), () -> { chat.refreshConversations(); return null; });
+            refreshAfterCommit(scope, id);
             return ValidationResult.success(null);
         } catch (IOException | RuntimeException e) { return failure(e); }
     }
@@ -170,8 +170,7 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
             }
             payload.put("expectedVersion", expected);
             request(scope, action, payload);
-            chat.withSession(scope.token(), () -> { chat.refreshConversations(); return null; });
-            if (chat.getConversationById(id) != null) withSession(scope.token(), () -> { refreshMembers(id); return null; });
+            if (target != null) refreshAfterCommit(scope, id);
             return ValidationResult.success(null);
         } catch (GeneralSecurityException | IOException | RuntimeException e) { return failure(e); }
     }
@@ -180,9 +179,20 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
         try {
             Scope scope = scope();
             request(scope, "GROUP_ROLE", Map.of("groupId", id, "userId", userId, "role", role.name()));
-            withSession(scope.token(), () -> { refreshMembers(id); return null; });
+            refreshAfterCommit(scope, id);
             return ValidationResult.success(null);
         } catch (IOException | RuntimeException e) { return failure(e); }
+    }
+
+    private void refreshAfterCommit(Scope scope, long id) {
+        try {
+            chat.withSession(scope.token(), () -> { chat.refreshConversations(); return null; });
+            if (members.containsKey(id) && chat.getConversationById(id) != null) {
+                withSession(scope.token(), () -> { refreshMembers(id); return null; });
+            }
+        } catch (IOException | RuntimeException refreshFailure) {
+            // The server confirmed the write. ClientSyncService retries the reads on its next poll.
+        }
     }
 
     public void clear() {
