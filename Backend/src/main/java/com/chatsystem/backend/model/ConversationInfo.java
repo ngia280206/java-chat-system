@@ -14,6 +14,11 @@ public class ConversationInfo {
     private String lastMessagePreview;
     private Instant lastMessageAt;
     private String encryptionMode;
+    public ConversationInfo(long id, String type, long createdBy, Instant createdAt, String name,
+                            String description, UserInfo peer, String lastMessagePreview, Instant lastMessageAt) {
+        this(id, type, createdBy, createdAt, name, description, peer, lastMessagePreview, lastMessageAt, "NONE");
+    }
+
     public ConversationInfo(long id, String type, long createdBy, Instant createdAt, String name, String description, UserInfo peer, String lastMessagePreview, Instant lastMessageAt, String encryptionMode) {
         this.id = id;
         this.type = type;

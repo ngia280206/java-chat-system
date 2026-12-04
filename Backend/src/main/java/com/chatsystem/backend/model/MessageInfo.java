@@ -14,6 +14,10 @@ public class MessageInfo {
     private byte[] ciphertext;
     private byte[] nonce;
     private Integer keyVersion;
+    public MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt) {
+        this(id, conversationId, senderId, sequence, content, sentAt, null, null, null);
+    }
+
     public MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt, byte[] ciphertext, byte[] nonce, Integer keyVersion) {
         this.id = id;
         this.conversationId = conversationId;
