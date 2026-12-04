@@ -65,8 +65,13 @@ public final class MessageBubble extends ListCell<Message> {
 
         if (hide != null) {
             MenuItem hideItem = new MenuItem("Hide Message"); hideItem.setOnAction(event -> hide.accept(message));
-            MenuItem assistantItem = new MenuItem("Ask AI about this message"); assistantItem.setOnAction(event -> ask.accept(message));
-            setContextMenu(new ContextMenu(hideItem, assistantItem));
+            var menu = new ContextMenu(hideItem);
+            if (message.isReadable() && message.getPayload() == null && ask != null) {
+                MenuItem assistantItem = new MenuItem("Ask AI about this message");
+                assistantItem.setOnAction(event -> ask.accept(message));
+                menu.getItems().add(assistantItem);
+            }
+            setContextMenu(menu);
         }
     }
 }

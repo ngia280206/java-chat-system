@@ -30,8 +30,11 @@ public abstract class ChatConversationController {
     private javafx.collections.transformation.FilteredList<Conversation> filteredConversations;
     private String conversationFilter = "ALL";
     private long pendingFocus;
+    private boolean historyReady;
+    @FXML private Button assistantButton;
     private boolean followLatest = true;
     private javafx.collections.ListChangeListener<Message> messageChanges;
+    private javafx.collections.WeakListChangeListener<Message> weakMessageChanges;
     private final javafx.beans.value.ChangeListener<Number> unreadChanges = (o, a, b) -> {
         refreshConversationFilter(); if (conversationList != null) conversationList.refresh();
     };
@@ -56,6 +59,7 @@ public abstract class ChatConversationController {
     }
 
     @FXML private void initialize() {
+        messageList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         messageList.setCellFactory(ignored -> new MessageBubble(session.getCurrentUser().getId(), this::displayName, this::requestHide,
                 message -> navigator.showAssistant(conversationId, message.getContent()), id -> directory.apply(id).orElse(null)));
         messageList.setPlaceholder(new Label("No messages yet"));
@@ -85,18 +89,25 @@ public abstract class ChatConversationController {
 
     public void present(long id) {
         conversationId = id;
+        historyReady = false;
+        assistantButton.setDisable(true);
+        if (weakMessageChanges != null) messageList.getItems().removeListener(weakMessageChanges);
         messageList.setItems(chat.getMessages(id));
         messageChanges = change -> {
             boolean added = false;
             while (change.next()) added |= change.wasAdded();
-            if (pendingFocus != 0) tryFocus();
-            else if (added && followLatest) javafx.application.Platform.runLater(() -> messageList.scrollTo(messageList.getItems().size() - 1));
+            if (historyReady && added && followLatest && pendingFocus == 0) javafx.application.Platform.runLater(() -> {
+                if (followLatest) messageList.scrollTo(messageList.getItems().size() - 1);
+            });
         };
-        messageList.getItems().addListener(new javafx.collections.WeakListChangeListener<>(messageChanges));
+        weakMessageChanges = new javafx.collections.WeakListChangeListener<>(messageChanges);
+        messageList.getItems().addListener(weakMessageChanges);
         com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Loading messages…", () -> chat.selectConversation(id), result -> {
             if (!result.isSuccess()) { feedback(result.errors().get(0).message()); return; }
             Conversation conversation = chat.getSelectedConversation();
             if (conversation == null || conversation.getId() != conversationId) return;
+            historyReady = true;
+            assistantButton.setDisable(conversation.isEncrypted());
             conversationTitle.textProperty().unbind();
             conversationTitle.textProperty().bind(chat.directPeer(id).map(UserAccount::displayNameProperty).orElse(conversation.nameProperty()));
             if (conversationList != null) conversationList.getSelectionModel().select(conversation);
@@ -115,16 +126,22 @@ public abstract class ChatConversationController {
 
     public void focusMessage(long messageId) {
         pendingFocus = messageId;
-        tryFocus();
+        followLatest = false;
+        if (historyReady) tryFocus();
     }
 
     private void tryFocus() {
-        messageList.getItems().stream().filter(m -> m.getId() == pendingFocus).findFirst().ifPresent(message -> {
-            messageList.getSelectionModel().select(message);
-            messageList.scrollTo(message);
-            pendingFocus = 0;
-            followLatest = false;
-        });
+        var target = messageList.getItems().stream().filter(m -> m.getId() == pendingFocus).findFirst();
+        pendingFocus = 0;
+        if (target.isEmpty()) {
+            feedback("This message is hidden or no longer available to your account.");
+            return;
+        }
+        Message message = target.get();
+        messageList.getSelectionModel().clearSelection();
+        messageList.getSelectionModel().select(message);
+        messageList.scrollTo(message);
+        followLatest = false;
     }
 
     private void openConversation() {
@@ -144,10 +161,15 @@ public abstract class ChatConversationController {
         });
     }
 
-    @FXML private void hideSelected() {
-        Message message = messageList.getSelectionModel().getSelectedItem();
-        if (message == null) { feedback("Choose a message to hide"); return; }
-        requestHide(message);
+    @FXML private void hideSelectedMessages() {
+        var selection = messageList.getSelectionModel().getSelectedItems();
+        var ids = selection.stream().map(Message::getId).toList();
+        if (ids.isEmpty()) { feedback("Choose messages to hide"); return; }
+        if (ids.size() == 1) { requestHide(selection.get(0)); return; }
+        confirm("Hide " + ids.size() + " messages for your account?", () ->
+                com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Hiding messages…",
+                        () -> chat.hideMessages(conversationId, ids), result ->
+                                feedback(result.isSuccess() ? "Messages hidden for you" : result.errors().get(0).message())));
     }
     private void requestHide(Message message) {
         confirm("Hide this message for your account?", () -> com.chatsystem.user.ui.ServiceTasks.run(chat, feedbackLabel, "Hiding message…",
@@ -176,6 +198,8 @@ public abstract class ChatConversationController {
                 && (!"UNREAD".equals(conversationFilter) || chat.isUnread(conversation.getId()))
                 && (!"GROUPS".equals(conversationFilter) || conversation.getType() == com.chatsystem.shared.model.status.ConversationType.GROUP));
     }
+
+    @FXML private void reload() { present(conversationId); }
 
     @FXML private void search() { navigator.navigate(ViewRequest.conversation(UserRoute.MESSAGE_SEARCH, conversationId)); }
     @FXML private void assistant() { Message selected=messageList.getSelectionModel().getSelectedItem(); navigator.showAssistant(conversationId, selected==null?"":selected.getContent()); }

@@ -39,6 +39,8 @@ public final class UserNavigator {
             if (!authenticated) {
                 if (assistantStage != null) assistantStage.close();
                 assistantStage = null;
+                assistantContext = "";
+                visibleChat = null;
                 shell = null;
                 shellController = null;
             }

@@ -195,7 +195,12 @@ public final class RemoteChatService extends RemoteService implements ChatServic
             Scope scope = scope();
             if (!byId.containsKey(id)) refreshConversations(scope);
             if (!byId.containsKey(id)) throw new IOException("Hội thoại không còn khả dụng.");
-            reloadHistory(scope, id);
+            try {
+                reloadHistory(scope, id);
+            } catch (RemoteException denied) {
+                if ("FORBIDDEN".equals(denied.getCode())) forgetConversation(scope, id);
+                throw denied;
+            }
             apply(scope, () -> {
                 if (selectionRevision.get() != revision) return;
                 selectedId = id;
@@ -205,6 +210,19 @@ public final class RemoteChatService extends RemoteService implements ChatServic
             });
             return ValidationResult.success(null);
         } catch (IOException | RuntimeException e) { return failure(e); }
+    }
+
+    private void forgetConversation(Scope scope, long id) {
+        apply(scope, () -> {
+            Conversation conversation = byId.remove(id);
+            if (conversation != null) conversations.remove(conversation);
+            messageList(id).clear();
+            cursors.remove(id);
+            readThrough.remove(id);
+            unread.remove(id);
+            if (selectedId == id) clearSelection();
+            updateUnread();
+        });
     }
 
     @Override public void clearSelection() {
@@ -257,6 +275,9 @@ public final class RemoteChatService extends RemoteService implements ChatServic
             }
             return reloadHistory(scope, id).stream().filter(Message::isReadable)
                     .filter(m -> m.getContent().toLowerCase(java.util.Locale.ROOT).contains(needle)).toList();
+        } catch (RemoteException denied) {
+            if ("FORBIDDEN".equals(denied.getCode())) return List.of();
+            throw new IllegalStateException(denied.getMessage(), denied);
         } catch (IOException e) { throw new IllegalStateException(e.getMessage(), e); }
     }
 

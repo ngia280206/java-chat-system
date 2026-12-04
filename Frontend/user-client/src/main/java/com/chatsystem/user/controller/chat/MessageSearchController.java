@@ -18,7 +18,7 @@ public final class MessageSearchController {
     private long conversationId;
     private com.chatsystem.shared.service.SocialService social;
     private com.chatsystem.shared.session.UserSession session;
-    private long searchRevision;
+    private boolean searchQueued;
     @FXML private Label searchFeedbackLabel;
     @FXML
     private TextField queryField;
@@ -51,6 +51,14 @@ public final class MessageSearchController {
         DisabledControlSupport.install(imagesButton, imagesWrapper, "Image search is unavailable because attachments are not supported in this demo.");
         DisabledControlSupport.install(linksButton, linksWrapper, "Link-specific filtering is unavailable; use message text search.");
         DisabledControlSupport.install(filesButton, filesWrapper, "File search is unavailable because attachments are not supported in this demo.");
+        searchFeedbackLabel.disabledProperty().addListener((obs, before, busy) -> {
+            if (!busy && searchQueued) {
+                searchQueued = false;
+                javafx.application.Platform.runLater(() -> {
+                    if (queryField.getScene() != null) search();
+                });
+            }
+        });
         queryField.setOnAction(event -> search());
         conversationScope.setItems(chat.getConversations());
         conversationScope.setConverter(new javafx.util.StringConverter<>() {
@@ -87,14 +95,18 @@ public final class MessageSearchController {
         var scope = conversationScope.getSelectionModel().getSelectedItem();
         String query = queryField.getText();
         var ids = scope == null ? chat.getConversations().stream().map(com.chatsystem.shared.model.Conversation::getId).toList() : java.util.List.of(scope.getId());
-        long revision = ++searchRevision;
+        if (searchFeedbackLabel.isDisabled()) {
+            searchQueued = true;
+            return;
+        }
+        resultList.getItems().clear();
         com.chatsystem.user.ui.ServiceTasks.run(chat, searchFeedbackLabel, "Searching…", () -> {
             java.util.List<Message> results = new java.util.ArrayList<>();
             for (long id : ids) results.addAll(chat.searchMessages(id, query));
-            results.sort(Comparator.comparing(Message::getSentAt).reversed());
+            results.sort(Comparator.comparing(Message::getSentAt).thenComparingLong(Message::getId).reversed());
             return results;
         }, results -> {
-            if (revision != searchRevision) return;
+            if (searchQueued) return;
             resultList.setItems(FXCollections.observableArrayList(results));
             searchFeedbackLabel.setText(results.isEmpty() ? "No matching messages" : "");
         });
@@ -108,6 +120,8 @@ public final class MessageSearchController {
         }
         var conversation = chat.getConversations().stream().filter(c -> c.getId() == message.getConversationId()).findFirst().orElse(null);
         if (conversation == null) {
+            resultList.getItems().remove(message);
+            searchFeedbackLabel.setText("You no longer have access to this conversation.");
             return;
         }
         UserRoute route = conversation.getType() == com.chatsystem.shared.model.status.ConversationType.GROUP

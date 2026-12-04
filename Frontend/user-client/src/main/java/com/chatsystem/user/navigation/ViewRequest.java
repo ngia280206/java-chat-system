@@ -22,8 +22,9 @@ public record ViewRequest(UserRoute route, Optional<EntityId> entityId) {
     public ViewRequest {
         Objects.requireNonNull(route, "route");
         Objects.requireNonNull(entityId, "entityId");
-        if (route.entityType() == null ? entityId.isPresent()
-                : entityId.isEmpty() || !route.entityType().isInstance(entityId.get())) {
+        boolean globalSearch = route == UserRoute.MESSAGE_SEARCH && entityId.isEmpty();
+        if (!globalSearch && (route.entityType() == null ? entityId.isPresent()
+                : entityId.isEmpty() || !route.entityType().isInstance(entityId.get()))) {
             throw new IllegalArgumentException("Invalid entity ID for route " + route);
         }
     }
