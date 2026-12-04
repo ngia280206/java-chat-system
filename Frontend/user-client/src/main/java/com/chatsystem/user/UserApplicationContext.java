@@ -3,7 +3,9 @@ package com.chatsystem.user;
 import com.chatsystem.shared.crypto.DeviceKeyStore;
 import com.chatsystem.shared.remote.RemoteDevices;
 import com.chatsystem.shared.ui.AccountTasks;
+import javafx.scene.control.Alert;
 import javafx.scene.control.TextInputDialog;
+import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.chatsystem.shared.mock.MockDataStore;
@@ -24,6 +26,7 @@ public final class UserApplicationContext implements AutoCloseable {
     private final ApiClient client;
     private final ClientSyncService sync;
     private final RemoteDevices devices;
+    private Alert deviceWarning;
     private boolean closed;
     private final MockDataStore store;
     private final AuthService auth;
@@ -60,19 +63,42 @@ public final class UserApplicationContext implements AutoCloseable {
         sync.onUnauthorized(remoteAuth::expireSession);
         session.currentUserProperty().addListener((observable, before, user) -> {
             if (closed) return;
+            dismissDeviceWarning();
             devices.clear();
             if (user == null) sync.stop();
             else {
                 String token = remoteAuth.getToken();
                 devices.signedIn(token, user.getId());
                 sync.start();
-                CompletableFuture.runAsync(() -> {
-                    try { remoteGroups.withSession(token, remoteGroups::deviceIdentity); }
-                    catch (java.io.IOException expired) { /* Session changed before registration. */ }
-                });
+                CompletableFuture.runAsync(() -> verifyLoginDevice(remoteGroups, token));
                 remoteSocial.rememberUser(user);
             }
         });
+    }
+
+    private void verifyLoginDevice(RemoteGroupService groups, String token) {
+        String reason;
+        try {
+            var verification = groups.withSession(token, groups::deviceIdentity);
+            if (verification.isSuccess()) return;
+            reason = verification.errors().get(0).message();
+        } catch (IOException e) {
+            reason = e.getMessage();
+        }
+        String message = reason + "\nMở Group management → My device fingerprint để thử xác minh lại.";
+        AccountTasks.publish(() -> {
+            if (closed || !token.equals(groups.sessionToken())) return;
+            deviceWarning = new Alert(Alert.AlertType.WARNING);
+            deviceWarning.setTitle("Xác minh thiết bị");
+            deviceWarning.setHeaderText("Chưa xác minh được thiết bị cho tin nhắn mã hóa");
+            deviceWarning.setContentText(message);
+            deviceWarning.setOnHidden(event -> deviceWarning = null);
+            deviceWarning.show();
+        });
+    }
+
+    private void dismissDeviceWarning() {
+        if (deviceWarning != null) deviceWarning.close();
     }
 
     private boolean confirmDevice(long account, long device, String fingerprint) {
@@ -121,6 +147,7 @@ public final class UserApplicationContext implements AutoCloseable {
     public ClientSyncService sync() { return sync; }
     @Override public void close() {
         closed = true;
+        dismissDeviceWarning();
         if (devices != null) devices.clear();
         if (sync != null) sync.close();
         if (client != null) client.cancelPending();
