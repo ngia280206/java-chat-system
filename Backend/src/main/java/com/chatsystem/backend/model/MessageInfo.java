@@ -11,14 +11,19 @@ public class MessageInfo {
     private long sequence;
     private String content;
     private Instant sentAt;
-
-    public MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt) {
+    private byte[] ciphertext;
+    private byte[] nonce;
+    private Integer keyVersion;
+    public MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt, byte[] ciphertext, byte[] nonce, Integer keyVersion) {
         this.id = id;
         this.conversationId = conversationId;
         this.senderId = senderId;
         this.sequence = sequence;
         this.content = content;
         this.sentAt = sentAt;
+        this.ciphertext = ciphertext;
+        this.nonce = nonce;
+        this.keyVersion = keyVersion;
     }
     public long getSequence() {
         return sequence;
@@ -32,6 +37,13 @@ public class MessageInfo {
         map.put("sequence", sequence);
         map.put("content", content);
         map.put("sentAt", sentAt);
+        map.put("ciphertext", ciphertext == null ? null
+            : java.util.Base64.getEncoder().encodeToString(ciphertext));
+
+        map.put("nonce", nonce == null ? null
+            : java.util.Base64.getEncoder().encodeToString(nonce));
+
+        map.put("keyVersion", keyVersion);
         return map;
     }
 }
