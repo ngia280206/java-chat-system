@@ -32,10 +32,10 @@
       </StackPane>
     </HBox>
   </VBox>
-  <VBox spacing="14" styleClass="card">
+  <VBox spacing="14" styleClass="card" VBox.vgrow="ALWAYS" minHeight="0">
     <Label text="Results in conversations" styleClass="section-title" />
     <Label fx:id="searchFeedbackLabel" wrapText="true" styleClass="tiny-muted" />
-    <ListView fx:id="resultList" styleClass="directory-list" prefHeight="420" />
+    <ListView fx:id="resultList" styleClass="message-list" prefHeight="420" minHeight="0" VBox.vgrow="ALWAYS" />
     <Button text="Open conversation" styleClass="small-button" fx:id="openResultButton" onAction="#openResult" />
   </VBox>
 </VBox>

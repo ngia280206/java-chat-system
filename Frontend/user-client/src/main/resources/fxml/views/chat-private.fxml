@@ -40,10 +40,10 @@
       </center>
       <bottom>
         <VBox spacing="14" styleClass="composer-wrap">
-          <HBox fx:id="confirmationBar" visible="false" managed="false" spacing="8">
-            <Label fx:id="confirmationLabel" />
-            <Button fx:id="confirmActionButton" text="Confirm" onAction="#confirmAction" />
-            <Button fx:id="cancelActionButton" text="Cancel" onAction="#cancelAction" />
+          <HBox fx:id="confirmationBar" visible="false" managed="false" spacing="8" alignment="CENTER_LEFT" styleClass="message-confirmation">
+            <Label fx:id="confirmationLabel" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+            <Button fx:id="confirmActionButton" text="Confirm" onAction="#confirmAction" styleClass="primary-button" />
+            <Button fx:id="cancelActionButton" text="Cancel" onAction="#cancelAction" styleClass="secondary-button" />
           </HBox>
           <Label fx:id="feedbackLabel" wrapText="true" />
           <HBox spacing="12" alignment="CENTER_LEFT" styleClass="chat-composer">

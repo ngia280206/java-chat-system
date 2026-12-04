@@ -20,7 +20,7 @@ class UserNavigatorTest extends JavaFxTestSupport {
     @Test
     void detailRoutesRejectMissingWrongAndNonpositiveTypedIds() {
         for (var route : new UserRoute[]{UserRoute.CHAT_PRIVATE, UserRoute.CHAT_GROUP,
-                UserRoute.MESSAGE_SEARCH, UserRoute.GROUP_DETAILS, UserRoute.AI_ASSISTANT, UserRoute.REPORT_DETAIL}) {
+                UserRoute.GROUP_DETAILS, UserRoute.AI_ASSISTANT, UserRoute.REPORT_DETAIL}) {
             assertThrows(IllegalArgumentException.class, () -> ViewRequest.of(route));
         }
         assertThrows(IllegalArgumentException.class, () -> new ViewRequest.ConversationId(0));
@@ -32,6 +32,8 @@ class UserNavigatorTest extends JavaFxTestSupport {
         assertEquals(new ViewRequest.ConversationId(10), ViewRequest.conversation(UserRoute.CHAT_PRIVATE, 10).entityId().orElseThrow());
         assertEquals(new ViewRequest.ReportId(501), ViewRequest.report(501).entityId().orElseThrow());
         assertTrue(ViewRequest.of(UserRoute.PROFILE).entityId().isEmpty());
+        // V2-07 supports searching all conversations without an initial conversation ID.
+        assertTrue(ViewRequest.of(UserRoute.MESSAGE_SEARCH).entityId().isEmpty());
     }
 
     @Test
