@@ -1,5 +1,11 @@
 package com.chatsystem.user;
 
+import com.chatsystem.shared.crypto.DeviceKeyStore;
+import com.chatsystem.shared.remote.RemoteDevices;
+import com.chatsystem.shared.ui.AccountTasks;
+import javafx.scene.control.TextInputDialog;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import com.chatsystem.shared.mock.MockDataStore;
 import com.chatsystem.shared.mock.MockFixtures;
 import com.chatsystem.shared.mock.service.*;
@@ -17,6 +23,7 @@ import com.chatsystem.shared.session.UserSession;
 public final class UserApplicationContext implements AutoCloseable {
     private final ApiClient client;
     private final ClientSyncService sync;
+    private final RemoteDevices devices;
     private boolean closed;
     private final MockDataStore store;
     private final AuthService auth;
@@ -40,8 +47,9 @@ public final class UserApplicationContext implements AutoCloseable {
         session = auth.getSession();
         profiles = new RemoteProfileService(client, remoteAuth::getToken, session::getCurrentUser);
         var remoteSocial = new RemoteSocialService(client, remoteAuth::getToken, com.chatsystem.shared.ui.AccountTasks::publish);
+        devices = new RemoteDevices(new DeviceKeyStore(), this::confirmDevice);
         var remoteChat = new RemoteChatService(client, remoteAuth::getToken, remoteSocial,
-                com.chatsystem.shared.ui.AccountTasks::publish, () -> session.getCurrentUser() == null ? 0 : session.getCurrentUser().getId());
+                com.chatsystem.shared.ui.AccountTasks::publish, () -> session.getCurrentUser() == null ? 0 : session.getCurrentUser().getId(), devices);
         var remoteGroups = new RemoteGroupService(client, remoteAuth::getToken, com.chatsystem.shared.ui.AccountTasks::publish, remoteSocial, remoteChat);
         social = remoteSocial; chat = remoteChat; groups = remoteGroups;
         settings = new InMemorySettingsService(store, session);
@@ -52,16 +60,39 @@ public final class UserApplicationContext implements AutoCloseable {
         sync.onUnauthorized(remoteAuth::expireSession);
         session.currentUserProperty().addListener((observable, before, user) -> {
             if (closed) return;
+            devices.clear();
             if (user == null) sync.stop();
             else {
+                String token = remoteAuth.getToken();
+                devices.signedIn(token, user.getId());
                 sync.start();
+                CompletableFuture.runAsync(() -> {
+                    try { remoteGroups.withSession(token, remoteGroups::deviceIdentity); }
+                    catch (java.io.IOException expired) { /* Session changed before registration. */ }
+                });
                 remoteSocial.rememberUser(user);
             }
         });
     }
 
+    private boolean confirmDevice(long account, long device, String fingerprint) {
+        AtomicBoolean confirmed = new AtomicBoolean();
+        AccountTasks.publish(() -> {
+            var dialog = new TextInputDialog();
+            dialog.setTitle("Verify device fingerprint");
+            dialog.setHeaderText("Account #" + account + " · Device #" + device);
+            dialog.setContentText("Enter the SHA-256 fingerprint the owner shared through another channel:");
+            dialog.showAndWait().ifPresent(value -> {
+                String entered = value.replaceAll("[\\s:-]", "");
+                confirmed.set(fingerprint.replace(":", "").equalsIgnoreCase(entered));
+            });
+        });
+        return confirmed.get();
+    }
+
     UserApplicationContext(MockDataStore store, AuthService auth, ProfileService profiles) {
         client = null;
+        devices = null;
         sync = null;
         this.store = store;
         this.auth = auth;
@@ -90,6 +121,7 @@ public final class UserApplicationContext implements AutoCloseable {
     public ClientSyncService sync() { return sync; }
     @Override public void close() {
         closed = true;
+        if (devices != null) devices.clear();
         if (sync != null) sync.close();
         if (client != null) client.cancelPending();
     }

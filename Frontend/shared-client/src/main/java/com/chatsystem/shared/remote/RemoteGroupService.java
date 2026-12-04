@@ -1,6 +1,9 @@
 package com.chatsystem.shared.remote;
 
 import java.io.IOException;
+import java.security.GeneralSecurityException;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -92,11 +95,13 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
             Scope scope = scope();
             Map<String, Object> payload = new java.util.HashMap<>();
             payload.put("name", name); payload.put("description", description); payload.put("memberIds", memberIds);
+            payload.put("encryptionMode", "E2EE");
+            payload.put("envelopes", chat.devices().envelopes(this, scope, null, memberIds, true));
             Map<String, Object> data = request(scope, "GROUP_CREATE", payload);
             AtomicReference<Conversation> result = new AtomicReference<>(RemoteData.conversation(data));
             apply(scope, () -> result.set(chat.rememberConversation(data)));
             return ValidationResult.success(result.get());
-        } catch (IOException | RuntimeException e) { return failure(e); }
+        } catch (GeneralSecurityException | IOException | RuntimeException e) { return failure(e); }
     }
 
     private ConversationMember mapMember(Map<?, ?> data) {
@@ -106,20 +111,75 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
         return member;
     }
 
-    @Override public boolean supportsManagement() { return false; }
+    @Override public boolean usesDirectMembership() { return true; }
+
+    @Override public ValidationResult<String> deviceIdentity() {
+        try { return ValidationResult.success(chat.devices().identity(this, scope())); }
+        catch (GeneralSecurityException | IOException | RuntimeException e) { return failure(e); }
+    }
     @Override public ValidationResult<Conversation> createGroup(String name, String description) {
         return ValidationResult.failure(List.of(ValidationError.global("Select at least one initial member.")));
     }
     private <T> ValidationResult<T> unsupported() {
         return ValidationResult.failure(List.of(ValidationError.global("Chức năng quản trị nhóm này chưa khả dụng.")));
     }
-    @Override public ValidationResult<Void> updateGroup(long id, String name, String description) { return unsupported(); }
+    @Override public ValidationResult<Void> updateGroup(long id, String name, String description) {
+        try {
+            Scope scope = scope();
+            request(scope, "GROUP_UPDATE", Map.of("groupId", id, "name", name, "description", description == null ? "" : description));
+            chat.withSession(scope.token(), () -> { chat.refreshConversations(); return null; });
+            return ValidationResult.success(null);
+        } catch (IOException | RuntimeException e) { return failure(e); }
+    }
     @Override public ValidationResult<GroupInvitation> inviteMember(long id, long userId) { return unsupported(); }
     @Override public ValidationResult<Void> acceptInvitation(long id) { return unsupported(); }
     @Override public ValidationResult<Void> rejectInvitation(long id) { return unsupported(); }
-    @Override public ValidationResult<Void> removeMember(long id, long userId) { return unsupported(); }
+    @Override public ValidationResult<Void> addMember(long id, long userId) {
+        return changeMembership("GROUP_ADD_MEMBER", id, userId);
+    }
+
+    @Override public ValidationResult<Void> removeMember(long id, long userId) {
+        return changeMembership("GROUP_REMOVE_MEMBER", id, userId);
+    }
+
+    @Override public ValidationResult<Void> rotateKey(long id) {
+        return changeMembership("GROUP_ROTATE_KEY", id, null);
+    }
+
+    private ValidationResult<Void> changeMembership(String action, long id, Long target) {
+        try {
+            Scope scope = scope();
+            Conversation group = chat.withSession(scope.token(), () -> chat.requireConversation(chat.scope(), id));
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("groupId", id);
+            if (target != null) payload.put("userId", target);
+            int expected = 0;
+            if (group.isEncrypted()) {
+                expected = chat.devices().currentVersion(this, scope, id);
+                var recipients = new LinkedHashSet<Long>();
+                for (Object member : list(request(scope, "GROUP_MEMBERS", Map.of("groupId", id)), "members")) {
+                    recipients.add(RemoteData.number(object(member), "userId"));
+                }
+                if ("GROUP_ADD_MEMBER".equals(action)) recipients.add(target);
+                if ("GROUP_REMOVE_MEMBER".equals(action)) recipients.remove(target);
+                payload.put("envelopes", chat.devices().envelopes(this, scope, id, recipients, false));
+            }
+            payload.put("expectedVersion", expected);
+            request(scope, action, payload);
+            chat.withSession(scope.token(), () -> { chat.refreshConversations(); return null; });
+            if (chat.getConversationById(id) != null) withSession(scope.token(), () -> { refreshMembers(id); return null; });
+            return ValidationResult.success(null);
+        } catch (GeneralSecurityException | IOException | RuntimeException e) { return failure(e); }
+    }
     @Override public ValidationResult<Void> leaveGroup(long id) { return unsupported(); }
-    @Override public ValidationResult<Void> changeRole(long id, long userId, GroupRole role) { return unsupported(); }
+    @Override public ValidationResult<Void> changeRole(long id, long userId, GroupRole role) {
+        try {
+            Scope scope = scope();
+            request(scope, "GROUP_ROLE", Map.of("groupId", id, "userId", userId, "role", role.name()));
+            withSession(scope.token(), () -> { refreshMembers(id); return null; });
+            return ValidationResult.success(null);
+        } catch (IOException | RuntimeException e) { return failure(e); }
+    }
 
     public void clear() {
         reset(() -> { members.values().forEach(List::clear); members.clear(); memberViews.clear(); });

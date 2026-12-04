@@ -115,6 +115,16 @@ public final class InMemoryChatService implements ChatService {
         return ValidationResult.success(null);
     }
 
+    @Override public ValidationResult<Void> hideMessages(long conversationId, List<Long> ids) {
+        if (ids == null || ids.isEmpty() || accessibleConversation(conversationId) == null) return failure("Choose visible messages");
+        Set<Long> visible = new HashSet<>();
+        for (Message message : visibleMessages(conversationId)) visible.add(message.getId());
+        if (!visible.containsAll(ids)) return failure("Choose visible messages");
+        long account = actor().getId();
+        for (long id : new LinkedHashSet<>(ids)) store.hideMockMessage(account, id);
+        return ValidationResult.success(null);
+    }
+
     @Override public ValidationResult<Void> clearHistory(long conversationId) {
         if (accessibleConversation(conversationId) == null) return failure("Choose a conversation you currently belong to");
         long boundary = store.getMessages().stream().filter(m -> m.getConversationId() == conversationId)
