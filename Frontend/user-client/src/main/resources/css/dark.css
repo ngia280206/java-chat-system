@@ -146,6 +146,15 @@
 .composer-wrap { -fx-padding: 10 25 16 25; -fx-spacing: 6; -fx-background-color: #0F1722; }
 .message-list .list-cell, .message-list .list-cell:empty { -fx-background-color: transparent; -fx-padding: 8 25; }
 .message-list .list-cell:filled:selected { -fx-background-color: #172433; }
+/* JavaFX's default cell-size delegates height to content; directory rows override it to 58. */
+.message-list .message-bubble, .directory-list .message-bubble { -fx-cell-size: 24; }
+.message-context-menu { -fx-background-color: #172433; -fx-background-insets: 0; -fx-padding: 6; -fx-background-radius: 8; -fx-border-color: #34475D; -fx-border-radius: 8; }
+.message-context-menu .menu-item { -fx-padding: 8 12; }
+.message-context-menu .menu-item .label { -fx-text-fill: #E9EFF7; }
+.message-context-menu .menu-item:focused { -fx-background-color: #304B78; -fx-background-radius: 4; }
+.message-context-menu .menu-item:focused .label { -fx-text-fill: #FFFFFF; }
+.message-confirmation { -fx-background-color: #172433; -fx-border-color: #34475D; -fx-background-radius: 8; -fx-border-radius: 8; -fx-padding: 10 12; }
+.message-confirmation .label { -fx-text-fill: #E9EFF7; }
 .friend-row-action, .request-row-action, .blocked-row-action, .group-remove-action { -fx-font-size: 11px; -fx-padding: 7 11; }
 .chart { -fx-background-color: transparent; -fx-padding: 0; }
 .chart-plot-background { -fx-background-color: transparent; }

@@ -47,25 +47,38 @@ public final class MessageBubble extends ListCell<Message> {
             if (user != null) sender.textProperty().bind(user.displayNameProperty());
         }
         sender.getStyleClass().addAll("small-heading", "message-sender");
+        sender.setWrapText(true);
+        sender.setMinWidth(0);
+        sender.setMinHeight(Region.USE_PREF_SIZE);
         Label text = new Label(message.getContent());
         text.getStyleClass().add("message-text"); text.setWrapText(true);
+        text.setMinWidth(0);
+        text.setMinHeight(Region.USE_PREF_SIZE);
+        text.setMaxWidth(Double.MAX_VALUE);
         Label time = new Label(TIME.format(message.getSentAt()));
         time.getStyleClass().add("message-time");
+        time.setMinHeight(Region.USE_PREF_SIZE);
         VBox bubble = new VBox(4, sender, text, time);
-        var availableWidth = getListView() == null ? widthProperty() : getListView().widthProperty();
-        bubble.maxWidthProperty().bind(javafx.beans.binding.Bindings.max(180, availableWidth.multiply(0.75).subtract(32)));
-        text.maxWidthProperty().bind(bubble.maxWidthProperty().subtract(30));
+        bubble.setMinWidth(0);
+        bubble.setMinHeight(Region.USE_PREF_SIZE);
         bubble.getStyleClass().add(mine ? "message-mine" : "message-theirs");
         HBox row = new HBox(bubble);
         row.setAlignment(mine ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
         HBox.setHgrow(bubble, Priority.NEVER);
+        row.setMinWidth(0);
+        row.setMinHeight(Region.USE_PREF_SIZE);
         row.setMaxWidth(Double.MAX_VALUE);
-        row.prefWidthProperty().bind(javafx.beans.binding.Bindings.max(180, availableWidth.subtract(72)));
+        // Cell width already excludes the list's scrollbar; also account for its CSS padding.
+        row.prefWidthProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> Math.max(0, getWidth() - snappedLeftInset() - snappedRightInset()),
+                widthProperty(), insetsProperty()));
+        bubble.maxWidthProperty().bind(row.prefWidthProperty().multiply(0.75));
         setGraphic(row); getStyleClass().add("message-bubble");
 
         if (hide != null) {
             MenuItem hideItem = new MenuItem("Hide Message"); hideItem.setOnAction(event -> hide.accept(message));
             var menu = new ContextMenu(hideItem);
+            menu.getStyleClass().add("message-context-menu");
             if (message.isReadable() && message.getPayload() == null && ask != null) {
                 MenuItem assistantItem = new MenuItem("Ask AI about this message");
                 assistantItem.setOnAction(event -> ask.accept(message));
