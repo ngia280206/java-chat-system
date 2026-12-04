@@ -9,6 +9,7 @@ import java.util.Objects;
 public final class Conversation {
     private final long id;
     private final ConversationType type;
+    private final String encryptionMode;
     private final long createdBy;
     private final Instant createdAt;
     private final ReadOnlyStringWrapper name = new ReadOnlyStringWrapper(this, "name");
@@ -17,6 +18,13 @@ public final class Conversation {
     private final ReadOnlyObjectWrapper<Instant> lastMessageAt = new ReadOnlyObjectWrapper<>(this, "lastMessageAt");
 
     public Conversation(long id, ConversationType type, long createdBy, Instant createdAt, String name, String description) {
+        this(id, type, createdBy, createdAt, name, description, "NONE");
+    }
+
+    public Conversation(long id, ConversationType type, long createdBy, Instant createdAt, String name,
+                        String description, String encryptionMode) {
+        if (!"NONE".equals(encryptionMode) && !"E2EE".equals(encryptionMode)) throw new IllegalArgumentException("Unknown encryption mode");
+        this.encryptionMode = encryptionMode;
         this.id = id;
         this.type = Objects.requireNonNull(type);
         this.createdBy = createdBy;
@@ -28,6 +36,9 @@ public final class Conversation {
     public long getId() { return id; }
 
     public ConversationType getType() { return type; }
+
+    public boolean isEncrypted() { return "E2EE".equals(encryptionMode); }
+    public String getEncryptionMode() { return encryptionMode; }
 
     public long getCreatedBy() { return createdBy; }
 
