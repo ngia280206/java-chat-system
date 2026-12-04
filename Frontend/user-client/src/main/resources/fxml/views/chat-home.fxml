@@ -29,6 +29,7 @@
         <Label text="Choose a chat or start a new conversation." styleClass="page-subtitle" />
         <HBox spacing="12" alignment="CENTER_LEFT">
           <Button text="Start a conversation" styleClass="primary-button" fx:id="newConversationButton" onAction="#newConversation" />
+          <Button text="Search messages" styleClass="secondary-button" onAction="#searchMessages" />
           <Button text="Explore groups" styleClass="secondary-button" onAction="#showGroups" />
         </HBox>
         <Label text="Private chats and group conversations, together." styleClass="tiny-muted" />

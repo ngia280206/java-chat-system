@@ -20,6 +20,17 @@ public interface GroupService {
     }
     default void refreshMembers(long groupId) throws java.io.IOException { }
     default boolean supportsManagement() { return true; }
+    default boolean usesDirectMembership() { return false; }
+    default ValidationResult<Void> addMember(long groupId, long userId) {
+        var invited = inviteMember(groupId, userId);
+        return invited.isSuccess() ? ValidationResult.success(null) : ValidationResult.failure(invited.errors());
+    }
+    default ValidationResult<Void> rotateKey(long groupId) {
+        return ValidationResult.failure(java.util.List.of(com.chatsystem.shared.validation.ValidationError.global("No device keys in this profile.")));
+    }
+    default ValidationResult<String> deviceIdentity() {
+        return ValidationResult.failure(java.util.List.of(com.chatsystem.shared.validation.ValidationError.global("No device keys in this profile.")));
+    }
     ValidationResult<Void> updateGroup(long groupId, String name, String description);
     ValidationResult<GroupInvitation> inviteMember(long groupId, long userId);
     ValidationResult<Void> acceptInvitation(long invitationId);

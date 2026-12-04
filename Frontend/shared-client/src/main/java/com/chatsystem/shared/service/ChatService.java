@@ -30,6 +30,7 @@ public interface ChatService {
     /** Case-insensitive visible-content search in sequence order; blank matches all visible messages. */
     List<Message> searchMessages(long conversationId, String query);
     ValidationResult<Void> hideMessage(long messageId);
+    ValidationResult<Void> hideMessages(long conversationId, List<Long> ids);
     ValidationResult<Void> clearHistory(long conversationId);
     default ValidationResult<Void> loadOlderMessages(long conversationId) { return ValidationResult.success(null); }
     default void clearSelection() { }

@@ -18,6 +18,7 @@ abstract class SocialChatRepositoryFixture extends PostgresRepositoryFixture {
     SocialRepository social;
     ConversationRepository conversations;
     MessageRepository messages;
+    ConnectionFactory repositoryFactory;
     long first;
     long second;
     long outsider;
@@ -53,6 +54,7 @@ abstract class SocialChatRepositoryFixture extends PostgresRepositoryFixture {
             }
         };
         social = new SocialRepository(factory);
+        repositoryFactory = factory;
         conversations = new ConversationRepository(factory);
         messages = new MessageRepository(factory);
         first = account.getId();

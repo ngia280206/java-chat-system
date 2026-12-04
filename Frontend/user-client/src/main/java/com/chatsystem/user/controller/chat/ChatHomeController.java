@@ -47,6 +47,7 @@ public final class ChatHomeController {
                 ? UserRoute.CHAT_GROUP : UserRoute.CHAT_PRIVATE, selected.getId()));
     }
 
+    @FXML private void searchMessages() { navigator.navigate(ViewRequest.of(UserRoute.MESSAGE_SEARCH)); }
     @FXML private void showGroups() { navigator.navigate(ViewRequest.of(UserRoute.GROUP_MANAGEMENT)); }
     @FXML private void newConversation() { navigator.showDialog("/fxml/dialogs/new-conversation.fxml", "New conversation"); }
     @FXML private void filterAll() { filterMode = FilterMode.ALL; refreshFilter(); }

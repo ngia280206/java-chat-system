@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.chatsystem.backend.database.ConnectionFactory;
 import com.chatsystem.backend.model.MessageInfo;
+import com.chatsystem.backend.model.EncryptedPayload;
 
 /*
 public MessageRepository(ConnectionFactory factory)	Nhận kết nối DB.
@@ -32,7 +33,10 @@ public class MessageRepository {
                 rs.getLong("sender_id"),
                 rs.getLong("message_seq"),
                 rs.getString("content"),
-                rs.getTimestamp("sent_at").toInstant()
+                rs.getTimestamp("sent_at").toInstant(),
+                rs.getBytes("ciphertext"),
+                rs.getBytes("nonce"),
+                rs.getObject("key_version", Integer.class)
         );
     }
     public MessageInfo send(long actorId, long conversationId, String content) throws SQLException {
@@ -74,6 +78,85 @@ public class MessageRepository {
             }
         }
     }
+    public MessageInfo sendEncrypted(long actorId, long groupId, EncryptedPayload payload) throws SQLException {
+        if (payload == null || payload.getCiphertext() == null || payload.getCiphertext().length < 16
+                || payload.getNonce() == null || payload.getNonce().length != 12 || payload.getKeyVersion() <= 0) {
+            throw new IllegalArgumentException("Ciphertext, a 12-byte nonce and a positive key version are required.");
+        }
+        try (var connection = factory.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                long messageId;
+                // The existing SQL trigger locks the group and checks the current key version.
+                try (var statement = connection.prepareStatement("SELECT chat.send_encrypted_message(?, ?, ?, ?, ?)")) {
+                    statement.setLong(1, actorId);
+                    statement.setLong(2, groupId);
+                    statement.setBytes(3, payload.getCiphertext());
+                    statement.setBytes(4, payload.getNonce());
+                    statement.setInt(5, payload.getKeyVersion());
+                    try (var result = statement.executeQuery()) {
+                        if (!result.next()) throw new SQLException("Encrypted message could not be sent.");
+                        messageId = result.getLong(1);
+                    }
+                }
+                MessageInfo message;
+                try (var statement = connection.prepareStatement("SELECT * FROM chat.messages WHERE message_id = ?")) {
+                    statement.setLong(1, messageId);
+                    try (var result = statement.executeQuery()) {
+                        if (!result.next()) throw new SQLException("Sent message could not be loaded.");
+                        message = mapRow(result);
+                    }
+                }
+                connection.commit();
+                return message;
+            } catch (SQLException | RuntimeException failure) {
+                try { connection.rollback(); }
+                catch (SQLException rollbackFailure) { failure.addSuppressed(rollbackFailure); }
+                throw failure;
+            }
+        }
+    }
+
+    public void hideMany(long actorId, long conversationId, List<Long> messageIds) throws SQLException {
+        if (messageIds == null || messageIds.isEmpty()) {
+            throw new IllegalArgumentException("Select at least one message.");
+        }
+        try (var connection = factory.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                for (Long messageId : new java.util.LinkedHashSet<>(messageIds)) {
+                    if (messageId == null || messageId <= 0) throw new IllegalArgumentException("Invalid message ID.");
+                    try (var statement = connection.prepareStatement("""
+                            SELECT m.message_id FROM chat.messages m
+                            JOIN chat.conversation_members cm ON cm.conversation_id = m.conversation_id
+                            JOIN chat.users u ON u.user_id = cm.user_id
+                            WHERE m.message_id = ? AND m.conversation_id = ? AND cm.user_id = ?
+                                AND cm.left_at IS NULL AND u.status = 'ACTIVE'
+                                AND m.message_seq > cm.history_cleared_through_seq
+                            FOR UPDATE OF cm
+                            """)) {
+                        statement.setLong(1, messageId);
+                        statement.setLong(2, conversationId);
+                        statement.setLong(3, actorId);
+                        try (var result = statement.executeQuery()) {
+                            if (!result.next()) throw new SQLException("Message is unavailable in this conversation.", "42501");
+                        }
+                    }
+                    try (var statement = connection.prepareStatement("SELECT chat.hide_message(?, ?)")) {
+                        statement.setLong(1, actorId);
+                        statement.setLong(2, messageId);
+                        statement.execute();
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                try { connection.rollback(); }
+                catch (SQLException rollbackFailure) { failure.addSuppressed(rollbackFailure); }
+                throw failure;
+            }
+        }
+    }
+
     public List<MessageInfo> findHistory(long actorId, long conversationId, int limit, Long beforeSequence) throws SQLException {
         try (var conn = factory.getConnection()) {
             try (var stmt = conn.prepareStatement("SELECT * FROM chat.get_visible_messages(?, ?, ?, ?)")) {

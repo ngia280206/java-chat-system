@@ -15,6 +15,7 @@ import java.util.Map;
 
 import com.chatsystem.backend.database.ConnectionFactory;
 import com.chatsystem.backend.model.ConversationInfo;
+import com.chatsystem.backend.model.KeyEnvelope;
 import com.chatsystem.backend.model.UserInfo;
 
 public class ConversationRepository {
@@ -27,7 +28,7 @@ public class ConversationRepository {
     public List<ConversationInfo> findByUser(long actorId) throws SQLException {
         String sql = """
                 SELECT c.conversation_id, c.type, c.created_by, c.created_at,
-                       COALESCE(c.name, '') AS name, c.description
+                       COALESCE(c.name, '') AS name, c.description, c.encryption_mode
                 FROM chat.conversations c
                 JOIN chat.conversation_members cm ON c.conversation_id = cm.conversation_id
                 WHERE cm.user_id = ? AND cm.left_at IS NULL
@@ -98,11 +99,22 @@ public class ConversationRepository {
 
     public ConversationInfo createGroup(long actorId, String name, String description,
                                         List<Long> memberIds) throws SQLException {
+        return createGroup(actorId, name, description, memberIds, "NONE", null);
+    }
+
+    public ConversationInfo createGroup(long actorId, String name, String description,
+                                        List<Long> memberIds, List<KeyEnvelope> envelopes) throws SQLException {
+        return createGroup(actorId, name, description, memberIds, "E2EE", envelopes);
+    }
+
+    private ConversationInfo createGroup(long actorId, String name, String description,
+                                         List<Long> memberIds, String encryptionMode,
+                                         List<KeyEnvelope> envelopes) throws SQLException {
         if (memberIds == null || memberIds.isEmpty()) {
             throw new SQLException("Select at least one other group member.");
         }
 
-        String sql = "SELECT chat.create_group(?, ?, ?)";
+        String sql = "SELECT chat.create_group(?, ?, ?, ?::chat.encryption_mode)";
         try (Connection connection = factory.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -135,6 +147,7 @@ public class ConversationRepository {
                         statement.setLong(1, actorId);
                         statement.setString(2, name);
                         statement.setArray(3, members);
+                        statement.setString(4, encryptionMode);
                         try (ResultSet result = statement.executeQuery()) {
                             if (!result.next()) {
                                 throw new SQLException("Failed to create group.");
@@ -151,6 +164,9 @@ public class ConversationRepository {
                     statement.setLong(2, conversationId);
                     statement.executeUpdate();
                 }
+                if ("E2EE".equals(encryptionMode)) {
+                    new GroupKeyRepository(factory).saveVersion(connection, actorId, conversationId, 0, envelopes);
+                }
                 ConversationInfo conversation = findById(connection, actorId, conversationId);
                 if (conversation == null) {
                     throw new SQLException("Created group could not be loaded.");
@@ -161,6 +177,144 @@ public class ConversationRepository {
                 rollbackAfterFailure(connection, failure);
                 throw failure;
             }
+        }
+    }
+
+    public void updateGroup(long actorId, long groupId, String name, String description) throws SQLException {
+        try (var connection = factory.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                requireAdmin(connection, actorId, groupId);
+                try (var statement = connection.prepareStatement(
+                        "UPDATE chat.conversations SET name = btrim(?), description = ? WHERE conversation_id = ?")) {
+                    statement.setString(1, name);
+                    statement.setString(2, description);
+                    statement.setLong(3, groupId);
+                    statement.executeUpdate();
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                rollbackAfterFailure(connection, failure);
+                throw failure;
+            }
+        }
+    }
+
+    public void addMember(long actorId, long groupId, long userId, int expectedVersion,
+                          List<KeyEnvelope> envelopes) throws SQLException {
+        changeMember(actorId, groupId, userId, expectedVersion, envelopes, true);
+    }
+
+    public void removeMember(long actorId, long groupId, long userId, int expectedVersion,
+                             List<KeyEnvelope> envelopes) throws SQLException {
+        changeMember(actorId, groupId, userId, expectedVersion, envelopes, false);
+    }
+
+    private void changeMember(long actorId, long groupId, long userId, int expectedVersion,
+                              List<KeyEnvelope> envelopes, boolean adding) throws SQLException {
+        try (var connection = factory.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                requireAdmin(connection, actorId, groupId);
+                if (adding) {
+                    // Coordinate adding a member with the existing block/unblock pair lock.
+                    try (var statement = connection.prepareStatement("SELECT chat.lock_user_pair(?, ?)")) {
+                        statement.setLong(1, actorId);
+                        statement.setLong(2, userId);
+                        statement.execute();
+                    }
+                    try (var statement = connection.prepareStatement("SELECT chat.pair_is_blocked(?, ?)")) {
+                        statement.setLong(1, actorId);
+                        statement.setLong(2, userId);
+                        try (var result = statement.executeQuery()) {
+                            if (result.next() && result.getBoolean(1)) throw new SQLException("This pair is blocked.", "23514");
+                        }
+                    }
+                    try (var statement = connection.prepareStatement("""
+                            SELECT 1 FROM chat.conversation_members
+                            WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL
+                            """)) {
+                        statement.setLong(1, groupId);
+                        statement.setLong(2, userId);
+                        try (var result = statement.executeQuery()) {
+                            if (result.next()) throw new SQLException("User is already a current member.", "23505");
+                        }
+                    }
+                }
+                String sql = adding ? "SELECT chat.add_group_member(?, ?, ?)" : "SELECT chat.remove_group_member(?, ?, ?)";
+                try (var statement = connection.prepareStatement(sql)) {
+                    statement.setLong(1, actorId);
+                    statement.setLong(2, groupId);
+                    statement.setLong(3, userId);
+                    statement.execute();
+                }
+                if (adding) {
+                    try (var statement = connection.prepareStatement("""
+                            UPDATE chat.conversation_members SET history_cleared_through_seq =
+                                (SELECT COALESCE(max(message_seq), 0) FROM chat.messages WHERE conversation_id = ?)
+                            WHERE conversation_id = ? AND user_id = ?
+                            """)) {
+                        statement.setLong(1, groupId);
+                        statement.setLong(2, groupId);
+                        statement.setLong(3, userId);
+                        statement.executeUpdate();
+                    }
+                }
+                try (var statement = connection.prepareStatement(
+                        "SELECT encryption_mode FROM chat.conversations WHERE conversation_id = ?")) {
+                    statement.setLong(1, groupId);
+                    try (var result = statement.executeQuery()) {
+                        if (result.next() && "E2EE".equals(result.getString(1))) {
+                            new GroupKeyRepository(factory).saveVersion(connection, actorId, groupId, expectedVersion, envelopes);
+                        }
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                rollbackAfterFailure(connection, failure);
+                throw failure;
+            }
+        }
+    }
+
+    public void changeRole(long actorId, long groupId, long userId, String role) throws SQLException {
+        try (var connection = factory.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (var statement = connection.prepareStatement("SELECT chat.change_group_role(?, ?, ?, ?::chat.group_role)")) {
+                    statement.setLong(1, actorId);
+                    statement.setLong(2, groupId);
+                    statement.setLong(3, userId);
+                    statement.setString(4, role);
+                    statement.execute();
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                rollbackAfterFailure(connection, failure);
+                throw failure;
+            }
+        }
+    }
+
+    public void rotateKey(long actorId, long groupId, int expectedVersion,
+                          List<KeyEnvelope> envelopes) throws SQLException {
+        try (var connection = factory.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                new GroupKeyRepository(factory).saveVersion(connection, actorId, groupId, expectedVersion, envelopes);
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                rollbackAfterFailure(connection, failure);
+                throw failure;
+            }
+        }
+    }
+
+    private void requireAdmin(Connection connection, long actorId, long groupId) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT chat.require_group_admin(?, ?)")) {
+            statement.setLong(1, actorId);
+            statement.setLong(2, groupId);
+            statement.execute();
         }
     }
 
@@ -207,7 +361,7 @@ public class ConversationRepository {
                                       long conversationId) throws SQLException {
         String sql = """
                 SELECT c.conversation_id, c.type, c.created_by, c.created_at,
-                       COALESCE(c.name, '') AS name, c.description
+                       COALESCE(c.name, '') AS name, c.description, c.encryption_mode
                 FROM chat.conversations c
                 JOIN chat.conversation_members cm ON c.conversation_id = cm.conversation_id
                 WHERE cm.user_id = ? AND c.conversation_id = ? AND cm.left_at IS NULL
@@ -253,7 +407,7 @@ public class ConversationRepository {
 
         return new ConversationInfo(id, type, result.getLong("created_by"),
                 result.getTimestamp("created_at").toInstant(), result.getString("name"),
-                result.getString("description"), peer, preview, lastMessageAt);
+                result.getString("description"), peer, preview, lastMessageAt, result.getString("encryption_mode"));
     }
 
     private UserInfo findPeer(Connection connection, long actorId,

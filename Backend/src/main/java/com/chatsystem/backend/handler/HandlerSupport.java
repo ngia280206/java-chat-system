@@ -2,6 +2,9 @@ package com.chatsystem.backend.handler;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -48,14 +51,55 @@ final class HandlerSupport {
         return (int) value;
     }
 
-    static String text(Map<String, Object> payload, String field) {
+    static String text(Map<?, ?> payload, String field) {
         if (!(payload.get(field) instanceof String value) || value.isBlank()) {
             throw new IllegalArgumentException(field + " cannot be empty.");
         }
         return value;
     }
 
+    static String optionalText(Map<String, Object> payload, String field) {
+        Object value = payload.get(field);
+        if (value == null) return null;
+        if (!(value instanceof String text)) throw new IllegalArgumentException(field + " must be text.");
+        return text;
+    }
+
+    static int version(Map<String, Object> payload, String field, boolean allowZero) {
+        long value = integer(payload.get(field), field);
+        if (value < (allowZero ? 0 : 1) || value > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(field + " is outside the supported key version range.");
+        }
+        return (int) value;
+    }
+
+    static byte[] bytes(Map<?, ?> payload, String field) {
+        String value = text(payload, field);
+        try {
+            return Base64.getDecoder().decode(value);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(field + " must contain valid Base64.");
+        }
+    }
+
+    static List<Long> ids(Map<String, Object> payload, String field) {
+        if (!(payload.get(field) instanceof List<?> values)) {
+            throw new IllegalArgumentException(field + " must be a list of IDs.");
+        }
+        List<Long> result = new ArrayList<>();
+        for (Object value : values) {
+            long id = integer(value, field);
+            if (id <= 0) throw new IllegalArgumentException(field + " must contain positive IDs.");
+            result.add(id);
+        }
+        return result;
+    }
+
     static ApiResponse failure(String requestId, Exception failure) {
+        return failure(requestId, null, failure);
+    }
+
+    static ApiResponse failure(String requestId, String requestType, Exception failure) {
         if (failure instanceof SecurityException) {
             return new ApiResponse(requestId, false, null, "UNAUTHORIZED", failure.getMessage());
         }
@@ -64,14 +108,20 @@ final class HandlerSupport {
         }
         if (failure instanceof SQLException sql) {
             String state = sql.getSQLState();
+            String message = sql.getMessage() == null ? "" : sql.getMessage().toLowerCase(Locale.ROOT);
             if ("42501".equals(state)) {
                 return new ApiResponse(requestId, false, null, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
+            }
+            // A rotation can commit between the service version check and the INSERT trigger.
+            boolean staleEncryptedSend = "MESSAGE_SEND_ENCRYPTED".equals(requestType) && "23514".equals(state)
+                    && message.contains("e2ee requires ciphertext and the current group key version");
+            if (staleEncryptedSend || ("23505".equals(state) && message.contains("key version"))) {
+                return new ApiResponse(requestId, false, null, "CONFLICT", "Phiên bản khóa nhóm đã thay đổi. Hãy tải lại nhóm.");
             }
             if ("23505".equals(state)) {
                 return new ApiResponse(requestId, false, null, "CONFLICT", "Quan hệ hoặc yêu cầu này đã tồn tại.");
             }
             if ("23514".equals(state)) {
-                String message = sql.getMessage() == null ? "" : sql.getMessage().toLowerCase(Locale.ROOT);
                 if (message.contains("blocked")) {
                     return new ApiResponse(requestId, false, null, "BLOCKED", "Thao tác bị từ chối do chặn người dùng.");
                 }
