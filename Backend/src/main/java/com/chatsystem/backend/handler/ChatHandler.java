@@ -164,7 +164,7 @@ public class ChatHandler {
             }
             return new ApiResponse(requestId, true, data, null, null);
         } catch (Exception e) {
-            return HandlerSupport.failure(requestId, e);
+            return HandlerSupport.failure(requestId, type, e);
         }
     }
 
