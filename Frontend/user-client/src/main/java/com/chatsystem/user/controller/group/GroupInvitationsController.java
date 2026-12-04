@@ -31,9 +31,9 @@ public final class GroupInvitationsController {
     private void initialize() {
         com.chatsystem.user.ui.SelectionActions.showWhenSelected(invitationSelectionActions,invitationList);
         invitationList.setItems(groups.getInvitations());
-        if (!groups.supportsManagement()) {
+        if (groups.usesDirectMembership() || !groups.supportsManagement()) {
             invitationList.setPlaceholder(new Label("Group invitations are not available yet."));
-            invitationFeedbackLabel.setText("Choose initial members when creating a group.");
+            invitationFeedbackLabel.setText("Group admins add members directly in Group details.");
         }
         invitationList.setCellFactory(x -> new GroupInvitationCell(
                 id -> directory==null?"Group #"+id:directory.getGroup(id).map(com.chatsystem.shared.model.Conversation::getName).orElse("Unknown group"),

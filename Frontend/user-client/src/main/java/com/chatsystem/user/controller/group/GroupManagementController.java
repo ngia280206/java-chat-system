@@ -16,6 +16,7 @@ public final class GroupManagementController {
     @FXML
     private Label groupManagementFeedback;
     @FXML private Label groupsMetric, invitationsMetric, membersMetric;
+    @FXML private Button deviceButton;
     private final java.util.Set<Long> observedGroups = new java.util.HashSet<>();
     private final javafx.beans.InvalidationListener memberChanges = ignored -> updateMemberMetric();
     private final javafx.beans.InvalidationListener groupChanges = ignored -> updateMemberMetric();
@@ -27,6 +28,8 @@ public final class GroupManagementController {
 
     @FXML
     private void initialize() {
+        deviceButton.setVisible(groups.usesDirectMembership());
+        deviceButton.setManaged(groups.usesDirectMembership());
         groupsMetric.textProperty().bind(javafx.beans.binding.Bindings.size(groups.getGroups()).asString());
         invitationsMetric.textProperty().bind(javafx.beans.binding.Bindings.size(groups.getInvitations()).asString());
         groups.getGroups().addListener(new javafx.beans.WeakInvalidationListener(groupChanges));
@@ -38,6 +41,26 @@ public final class GroupManagementController {
                 open();
         
             }});
+    }
+
+    @FXML private void showDevice() {
+        com.chatsystem.user.ui.ServiceTasks.run(groups, groupManagementFeedback, "Verifying device…", groups::deviceIdentity, result -> {
+            if (!result.isSuccess()) {
+                groupManagementFeedback.setText(result.errors().get(0).message());
+                return;
+            }
+            groupManagementFeedback.setText("");
+            var dialog = new Alert(Alert.AlertType.INFORMATION);
+            dialog.initOwner(groupList.getScene().getWindow());
+            dialog.setTitle("Verified device");
+            dialog.setHeaderText("Share this fingerprint through an independent channel");
+            TextArea identity = new TextArea(result.value().orElseThrow());
+            identity.setEditable(false);
+            identity.setWrapText(true);
+            identity.setPrefRowCount(4);
+            dialog.getDialogPane().setContent(identity);
+            dialog.showAndWait();
+        });
     }
 
     private void updateMemberMetric() {

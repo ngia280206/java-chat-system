@@ -50,8 +50,12 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
     @Override public ObservableList<GroupInvitation> getInvitations() { return invitations; }
     @Override public ObservableList<ConversationMember> getMembers(long id) {
         return memberViews.computeIfAbsent(id, key -> FXCollections.unmodifiableObservableList(
-                members.computeIfAbsent(key, ignored -> FXCollections.observableArrayList())));
+                members.computeIfAbsent(key, ignored -> memberList())));
     }
+    private ObservableList<ConversationMember> memberList() {
+        return FXCollections.observableArrayList(member -> new javafx.beans.Observable[] { member.roleProperty() });
+    }
+
     public void refresh() throws IOException {
         chat.refreshConversations();
         for (long id : List.copyOf(members.keySet())) {
@@ -78,7 +82,7 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
                 social.findUser(user.getId()).ifPresent(existing -> user.setOnline(existing.isOnline()));
                 social.rememberUser(user);
             }
-            ObservableList<ConversationMember> target = members.computeIfAbsent(id, key -> FXCollections.observableArrayList());
+            ObservableList<ConversationMember> target = members.computeIfAbsent(id, key -> memberList());
             List<ConversationMember> merged = new ArrayList<>();
             for (ConversationMember item : next) {
                 ConversationMember existing = target.stream().filter(member -> member.getUserId() == item.getUserId()).findFirst().orElse(null);

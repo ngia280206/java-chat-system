@@ -19,6 +19,7 @@
       <TextField fx:id="nameField" promptText="Group name" />
       <Label text="Group description" styleClass="form-label" />
       <TextArea fx:id="descriptionField" promptText="Group description" prefRowCount="4" />
+      <Button fx:id="rotateKeyButton" text="Issue key to current devices" onAction="#rotateKey" styleClass="secondary-button" />
       <Button fx:id="saveGroupButton" text="Save changes" onAction="#save" styleClass="primary-button" />
     </VBox>
     <VBox spacing="10" styleClass="card" HBox.hgrow="ALWAYS" prefWidth="0">

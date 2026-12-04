@@ -27,6 +27,7 @@ public final class GroupMemberCell extends ListCell<ConversationMember> {
             ChoiceBox<GroupRole> roles=new ChoiceBox<>(); roles.setUserData(member.getUserId());
             roles.getItems().setAll(GroupRole.values()); roles.setValue(member.getRole());
             roles.getStyleClass().add("group-role-selector");
+            roles.setDisable(protectedMember.test(member));
             roles.setOnAction(e->{if(roles.getValue()!=member.getRole())changeRole.accept(member,roles.getValue());});
             Button button=new Button("Remove"); button.getStyleClass().add("group-remove-action");
             StackPane wrapper=new StackPane(button);

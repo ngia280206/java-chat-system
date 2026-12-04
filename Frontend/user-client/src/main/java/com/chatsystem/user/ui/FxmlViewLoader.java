@@ -66,7 +66,7 @@ public final class FxmlViewLoader {
         if (type == GroupDetailsController.class) return new GroupDetailsController(context.groups(), context.session(), context.social(), navigator);
         if (type == GroupInvitationsController.class) return new GroupInvitationsController(context.groups(), context.admin(), navigator);
         if (type == CreateGroupDialogController.class) return new CreateGroupDialogController(context.groups(), context.social(), navigator);
-        if (type == InviteMembersDialogController.class) return new InviteMembersDialogController(context.groups(), context.admin());
+        if (type == InviteMembersDialogController.class) return new InviteMembersDialogController(context.groups(), context.social());
         if (type == ProfileController.class) return new ProfileController(context.profiles(), context.session());
         if (type == SettingsController.class) return new SettingsController(context.settings(), context.auth(), navigator);
         if (type == ChangePasswordController.class) return new ChangePasswordController(context.auth(), navigator);

@@ -6,6 +6,9 @@ import com.chatsystem.shared.service.*;
 import com.chatsystem.shared.session.UserSession;
 import com.chatsystem.user.navigation.*;
 import com.chatsystem.user.ui.cell.GroupMemberCell;
+import com.chatsystem.user.ui.ServiceTasks;
+import com.chatsystem.shared.validation.ValidationResult;
+import java.util.function.Supplier;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
@@ -28,6 +31,9 @@ public final class GroupDetailsController {
     private Label groupFeedbackLabel, groupConfirmationLabel;
     @FXML
     private HBox groupConfirmationBar;
+    private boolean encrypted;
+    private final javafx.beans.InvalidationListener membershipChanged = ignored -> updateActions();
+    @FXML private Button rotateKeyButton;
     @FXML private Button saveGroupButton, inviteMemberButton, leaveGroupButton, editGroupButton;
 
     public GroupDetailsController(GroupService g, UserSession s, AdminService d, UserNavigator n) {
@@ -45,12 +51,11 @@ public final class GroupDetailsController {
 
     @FXML
     private void initialize() {
-        if (!groups.supportsManagement()) {
-            nameField.setEditable(false); descriptionField.setEditable(false);
-            saveGroupButton.setDisable(true); inviteMemberButton.setDisable(true); leaveGroupButton.setDisable(true);
-            if (editGroupButton != null) editGroupButton.setDisable(true);
-            feedback("Group editing, invitations and role changes are not available yet.");
-        }
+        boolean direct = groups.usesDirectMembership();
+        leaveGroupButton.setVisible(!direct);
+        leaveGroupButton.setManaged(!direct);
+        if (direct) inviteMemberButton.setText("Add member");
+        updateActions();
     }
 
     @FXML
@@ -60,8 +65,9 @@ public final class GroupDetailsController {
 
     @FXML
     private void save() {
-        var r = groups.updateGroup(id, nameField.getText(), descriptionField.getText());
-        feedback(r.isSuccess() ? "Group updated" : r.errors().get(0).message());
+        String name = nameField.getText();
+        String description = descriptionField.getText();
+        runChange(() -> groups.updateGroup(id, name, description), "Group updated");
     }
 
     @FXML
@@ -94,7 +100,7 @@ public final class GroupDetailsController {
 
     @FXML
     private void invite() {
-        nav.showDialog("/fxml/dialogs/invite-members.fxml", "Invite member", c -> ((InviteMembersDialogController) c).present(id));
+        nav.showDialog("/fxml/dialogs/invite-members.fxml", groups.usesDirectMembership() ? "Add member" : "Invite member", c -> ((InviteMembersDialogController) c).present(id));
     }
 
     @FXML
@@ -111,14 +117,17 @@ public final class GroupDetailsController {
         }
         nameField.setText(g.getName());
         descriptionField.setText(g.getDescription());
+        encrypted = g.isEncrypted();
         memberList.setItems(groups.getMembers(id));
+        memberList.getItems().addListener(new javafx.beans.WeakInvalidationListener(membershipChanged));
+        updateActions();
         memberList.setCellFactory(x -> new GroupMemberCell(this::canManage, this::changeRole, this::requestRemove, this::isProtected, this::displayName));
         com.chatsystem.user.ui.ServiceTasks.run(groups, groupFeedbackLabel, "Loading members…", () -> {
             try { groups.refreshMembers(id); return true; }
             catch (java.io.IOException e) { throw new IllegalStateException(e); }
         }, ignored -> {
-            memberList.refresh();
-            feedback(groups.supportsManagement() ? "" : "Group editing, invitations and role changes are not available yet.");
+            updateActions();
+            feedback("");
         });
     }
 
@@ -139,16 +148,36 @@ public final class GroupDetailsController {
 
     private void changeRole(ConversationMember member, GroupRole role) {
         confirm("Change " + displayName(member.getUserId()) + " role to " + role + "?", () -> {
-            var r = groups.changeRole(id, member.getUserId(), role);
-            feedback(r.isSuccess() ? "Role updated" : r.errors().get(0).message());
-            memberList.refresh();
+            runChange(() -> groups.changeRole(id, member.getUserId(), role), "Role updated");
         });
     }
 
     private void requestRemove(ConversationMember member) {
         confirm("Remove " + displayName(member.getUserId()) + "?", () -> {
-            var r = groups.removeMember(id, member.getUserId());
-            feedback(r.isSuccess() ? "Member removed" : r.errors().get(0).message());
+            runChange(() -> groups.removeMember(id, member.getUserId()), "Member removed");
+        });
+    }
+
+    @FXML private void rotateKey() {
+        confirm("Issue a new group key to all current devices?", () -> runChange(() -> groups.rotateKey(id), "Group key updated"));
+    }
+
+    private void updateActions() {
+        boolean manage = id > 0 && canManage();
+        nameField.setEditable(manage);
+        descriptionField.setEditable(manage);
+        saveGroupButton.setDisable(!manage);
+        editGroupButton.setDisable(!manage);
+        inviteMemberButton.setDisable(!manage);
+        rotateKeyButton.setVisible(encrypted && manage);
+        rotateKeyButton.setManaged(encrypted && manage);
+        memberList.refresh();
+    }
+
+    private void runChange(Supplier<ValidationResult<Void>> action, String success) {
+        ServiceTasks.run(groups, groupFeedbackLabel, "Updating group…", action, result -> {
+            updateActions();
+            feedback(result.isSuccess() ? success : result.errors().get(0).message());
         });
     }
 

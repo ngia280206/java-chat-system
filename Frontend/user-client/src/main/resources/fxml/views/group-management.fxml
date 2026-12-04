@@ -42,6 +42,7 @@
       </HBox>
     </VBox>
     <VBox spacing="14" styleClass="card" HBox.hgrow="ALWAYS" prefWidth="0">
+      <Button fx:id="deviceButton" text="My device fingerprint" styleClass="secondary-button" onAction="#showDevice" />
       <Label text="Group tools" styleClass="section-title" />
       <Button text="Group invitations" styleClass="secondary-button" onAction="#invitations" />
       <Button text="Manage members" styleClass="secondary-button" onAction="#manage" />

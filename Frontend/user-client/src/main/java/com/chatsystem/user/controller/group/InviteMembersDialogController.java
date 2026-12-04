@@ -9,7 +9,9 @@ import javafx.scene.control.*;
 public final class InviteMembersDialogController {
 
     private final GroupService groups;
-    private final AdminService directory;
+    private final javafx.collections.ObservableList<UserAccount> candidates;
+    @FXML private Label dialogTitle;
+    @FXML private Button submitInviteButton;
     private long id;
     @FXML
     private ComboBox<UserAccount> memberChoice;
@@ -18,17 +20,28 @@ public final class InviteMembersDialogController {
 
     public InviteMembersDialogController(GroupService g, AdminService d) {
         groups = g;
-        directory = d;
+        candidates = d.getUsers();
+    }
+
+    public InviteMembersDialogController(GroupService g, SocialService social) {
+        groups = g;
+        candidates = social.getDiscoverableUsers();
     }
 
     @FXML
     private void initialize() {
-        memberChoice.setItems(directory.getUsers());
+        memberChoice.setItems(candidates);
+        if (groups.usesDirectMembership()) {
+            dialogTitle.setText("Add member");
+            submitInviteButton.setText("Add");
+        }
         memberChoice.setConverter(NewConversationDialogController.names());
     }
 
     public void present(long groupId) {
         id = groupId;
+        memberChoice.setItems(candidates.filtered(user -> groups.getMembers(id).stream()
+                .noneMatch(member -> member.getUserId() == user.getId())));
     }
 
     @FXML
@@ -38,13 +51,12 @@ public final class InviteMembersDialogController {
             feedbackLabel.setText("Choose a member");
             return;
         }
-        var r = groups.inviteMember(id, member.getId());
-        if (r.isSuccess()) {
-            memberChoice.getScene().getWindow().hide(); 
-        }else {
-            feedbackLabel.setText(r.errors().get(0).message());
-    
-        }}
+        com.chatsystem.user.ui.ServiceTasks.run(groups, feedbackLabel, "Updating membership…",
+                () -> groups.addMember(id, member.getId()), result -> {
+                    if (result.isSuccess()) memberChoice.getScene().getWindow().hide();
+                    else feedbackLabel.setText(result.errors().get(0).message());
+                });
+    }
 
     @FXML
     private void cancel() {
