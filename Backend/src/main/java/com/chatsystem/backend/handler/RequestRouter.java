@@ -44,14 +44,26 @@ public class RequestRouter {
             case "UNBLOCK_USER":
                 return social.handle(request);
             case "CONVERSATIONS":
+            case "DEVICE_REGISTER":
+            case "DEVICE_VERIFY":
+            case "DEVICE_LIST":
             case "DIRECT_OPEN":
             case "MESSAGES":
             case "MESSAGE_SEND":
+            case "MESSAGE_SEND_ENCRYPTED":
             case "MESSAGE_SEARCH":
             case "MESSAGE_HIDE":
+            case "MESSAGE_HIDE_MANY":
             case "MESSAGE_CLEAR":
             case "GROUP_CREATE":
             case "GROUP_MEMBERS":
+            case "GROUP_UPDATE":
+            case "GROUP_ROLE":
+            case "GROUP_ADD_MEMBER":
+            case "GROUP_REMOVE_MEMBER":
+            case "GROUP_ROTATE_KEY":
+            case "GROUP_KEY_GET":
+            case "GROUP_KEY_VERSION":
                 return chat.handle(request);
             case "PRESENCE_HEARTBEAT":
             case "PRESENCE_OFFLINE":

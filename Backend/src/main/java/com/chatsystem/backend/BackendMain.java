@@ -21,6 +21,8 @@ import com.chatsystem.backend.protocol.ApiRequest;
 import com.chatsystem.backend.protocol.ApiResponse;
 import com.chatsystem.backend.repository.ActivityRepository;
 import com.chatsystem.backend.repository.ConversationRepository;
+import com.chatsystem.backend.repository.DeviceRepository;
+import com.chatsystem.backend.repository.GroupKeyRepository;
 import com.chatsystem.backend.repository.MessageRepository;
 import com.chatsystem.backend.repository.SocialRepository;
 import com.chatsystem.backend.repository.UserRepository;
@@ -45,7 +47,9 @@ public class BackendMain {
 
         UserRepository userRepository = new UserRepository(connectionFactory);
         ActivityRepository activityRepository = new ActivityRepository(connectionFactory);
-        SessionService sessionService = new SessionService(userRepository);
+        DeviceRepository deviceRepository = new DeviceRepository(connectionFactory);
+        GroupKeyRepository groupKeyRepository = new GroupKeyRepository(connectionFactory);
+        SessionService sessionService = new SessionService(userRepository, deviceRepository);
         AuthService authService = new AuthService(userRepository, sessionService, activityRepository, emailService);
         ProfileService profileService = new ProfileService(userRepository, sessionService);
         AuthHandler authHandler = new AuthHandler(authService, profileService);
@@ -54,10 +58,11 @@ public class BackendMain {
         MessageRepository messageRepository = new MessageRepository(connectionFactory);
         PresenceService presenceService = new PresenceService(sessionService, Clock.systemUTC(), Duration.ofSeconds(30));
         SocialService socialService = new SocialService(socialRepository, sessionService, presenceService);
-        ChatService chatService = new ChatService(conversationRepository, messageRepository, sessionService);
-        GroupService groupService = new GroupService(conversationRepository, sessionService);
+        ChatService chatService = new ChatService(conversationRepository, messageRepository, sessionService, groupKeyRepository);
+        GroupService groupService = new GroupService(conversationRepository, sessionService,
+                deviceRepository, groupKeyRepository, socialRepository);
         RequestRouter router = new RequestRouter(authHandler, new SocialHandler(socialService),
-                new ChatHandler(chatService, groupService), new PresenceHandler(presenceService, sessionService));
+                new ChatHandler(chatService, groupService, sessionService), new PresenceHandler(presenceService, sessionService));
         ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule()).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         int port = Integer.parseInt(System.getenv().getOrDefault("CHAT_SERVER_PORT", "8080"));
         boolean tls = Boolean.parseBoolean(System.getenv("CHAT_SERVER_TLS"));

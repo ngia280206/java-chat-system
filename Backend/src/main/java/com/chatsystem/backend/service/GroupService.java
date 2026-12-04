@@ -15,12 +15,14 @@ import com.chatsystem.backend.model.UserAccount;
 import com.chatsystem.backend.repository.ConversationRepository;
 import com.chatsystem.backend.repository.DeviceRepository;
 import com.chatsystem.backend.repository.GroupKeyRepository;
+import com.chatsystem.backend.repository.SocialRepository;
 
 public class GroupService {
     private final ConversationRepository conversations;
     private final SessionService sessions;
     private final DeviceRepository devices;
     private final GroupKeyRepository keys;
+    private final SocialRepository social;
 
     public GroupService(ConversationRepository conversations, SessionService sessions) {
         this(conversations, sessions, null, null);
@@ -28,10 +30,16 @@ public class GroupService {
 
     public GroupService(ConversationRepository conversations, SessionService sessions,
                         DeviceRepository devices, GroupKeyRepository keys) {
+        this(conversations, sessions, devices, keys, null);
+    }
+
+    public GroupService(ConversationRepository conversations, SessionService sessions,
+                        DeviceRepository devices, GroupKeyRepository keys, SocialRepository social) {
         this.conversations = conversations;
         this.sessions = sessions;
         this.devices = devices;
         this.keys = keys;
+        this.social = social;
     }
 
     public ConversationInfo createGroup(String token, String name, String description,
@@ -138,6 +146,39 @@ public class GroupService {
         long deviceId = sessions.requireVerifiedDevice(token);
         requireKeys();
         return keys.findForDevice(user.getId(), deviceId, groupId, version);
+    }
+
+    public List<DeviceInfo> getDevices(String token, List<Long> userIds, Long groupId) throws SQLException {
+        UserAccount user = requireUser(token);
+        sessions.requireVerifiedDevice(token);
+        if (userIds == null) {
+            throw new IllegalArgumentException("User IDs are required.");
+        }
+        Set<Long> selected = new LinkedHashSet<>();
+        for (Long id : userIds) {
+            if (id == null || id <= 0) throw new IllegalArgumentException("Invalid user ID.");
+            selected.add(id);
+        }
+        Set<Long> allowed = new LinkedHashSet<>();
+        allowed.add(user.getId());
+        boolean canAdd = groupId == null;
+        if (groupId != null) {
+            requireGroup(user.getId(), groupId);
+            for (Map<String, Object> member : conversations.findMembers(user.getId(), groupId)) {
+                long id = ((Number) member.get("userId")).longValue();
+                allowed.add(id);
+                if (id == user.getId() && "ADMIN".equals(member.get("role"))) canAdd = true;
+            }
+        }
+        if (canAdd && !allowed.containsAll(selected)) {
+            if (social == null) throw new IllegalStateException("Social repository is not configured.");
+            for (var account : social.findDiscoverableUsers(user.getId())) allowed.add(account.getId());
+        }
+        if (!allowed.containsAll(selected)) {
+            throw new SQLException("Device lookup is outside the permitted user scope.", "42501");
+        }
+        if (devices == null) throw new IllegalStateException("Device repository is not configured.");
+        return devices.findActiveDevices(new ArrayList<>(selected));
     }
 
     private List<Long> selectedMembers(long actorId, List<Long> memberIds) {
