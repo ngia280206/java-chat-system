@@ -18,6 +18,13 @@ public interface AdminService {
     record DashboardMetrics(long totalUsers, long activeUsers, long lockedUsers, long totalGroups,
                             long pendingReports, long messageCount, long loginCount, long activeUsersInRange) { }
     record DailyActivity(LocalDate date, long appOpens, long messages) { }
+    record FriendRow(UserAccount user, long direct, long extended) { }
+    record ActivityRow(UserAccount user, long opens, long people, long groups) { }
+    record MonthRow(int month, long registrations, long openingUsers) { }
+    record ReportFilter(String query, String reportedUsername, String status, Instant from, Instant until,
+                        String sort, Long conversationId, int page, int pageSize) { }
+    record StatsFilter(String query, Instant from, Instant until, String sort,
+                       String metric, String operator, Long threshold) { }
 
     ObservableList<UserAccount> getUsers();
     ObservableList<Conversation> getGroups();
