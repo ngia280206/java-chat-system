@@ -33,6 +33,7 @@
     <HBox spacing="12" alignment="CENTER_LEFT">
       <TextField fx:id="reportSearchField" promptText="Search your reports" HBox.hgrow="ALWAYS" />
       <ChoiceBox fx:id="statusChoice" />
+      <ChoiceBox fx:id="sortChoice" />
       <Button text="Search" styleClass="primary-button" fx:id="searchReportsButton" onAction="#search" />
     </HBox>
     <Label fx:id="reportEmptyLabel" text="No reports match the current filters." managed="false" visible="false" />
@@ -42,6 +43,7 @@
       <Label text="STATUS" styleClass="table-heading" prefWidth="140" minWidth="140" />
     </HBox>
     <ListView fx:id="reportList" styleClass="directory-list" prefHeight="240" />
+    <Label fx:id="feedbackLabel" wrapText="true" />
     <Button text="Open report" styleClass="small-button" fx:id="openReportButton" onAction="#open" />
   </VBox>
 </VBox>

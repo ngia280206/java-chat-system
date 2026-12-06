@@ -18,6 +18,13 @@ public interface AdminService {
     record DashboardMetrics(long totalUsers, long activeUsers, long lockedUsers, long totalGroups,
                             long pendingReports, long messageCount, long loginCount, long activeUsersInRange) { }
     record DailyActivity(LocalDate date, long appOpens, long messages) { }
+    record FriendRow(UserAccount user, long direct, long extended) { }
+    record ActivityRow(UserAccount user, long opens, long people, long groups) { }
+    record MonthRow(int month, long registrations, long openingUsers) { }
+    record ReportFilter(String query, String reportedUsername, String status, Instant from, Instant until,
+                        String sort, Long conversationId, int page, int pageSize) { }
+    record StatsFilter(String query, Instant from, Instant until, String sort,
+                       String metric, String operator, Long threshold) { }
 
     ObservableList<UserAccount> getUsers();
     ObservableList<Conversation> getGroups();
@@ -40,7 +47,19 @@ public interface AdminService {
     List<Long> getFriendIds(long userId);
     List<ActivityEvent> getUserActivity(long userId);
     List<ActivityEvent> getGroupActivity(long groupId);
-    /** Mock-only CRUD operations. Delete marks the account DELETED (soft delete). */
+    default void refresh() throws java.io.IOException { }
+    default void loadUser(long userId) throws java.io.IOException { }
+    default void loadGroup(long groupId) throws java.io.IOException { }
+    default void loadReport(long reportId) throws java.io.IOException { }
+    default void loadLogins() throws java.io.IOException { }
+    List<SpamReport> searchReports(ReportFilter filter);
+    List<UserAccount> findRegistrations(StatsFilter filter);
+    List<FriendRow> findFriendCounts(StatsFilter filter);
+    List<ActivityRow> findActivity(StatsFilter filter);
+    List<MonthRow> findMonths(int year);
+    ValidationResult<UserAccount> createUser(String name, String username, String email,
+                                            String address, LocalDate birthDate, String gender, String initialPassword);
+    /** Delete marks the account DELETED (soft delete). */
     ValidationResult<UserAccount> createUser(String name, String username, String email,
                                             String address, LocalDate birthDate, String gender);
     ValidationResult<UserAccount> updateUser(long userId, String name, String username, String email,

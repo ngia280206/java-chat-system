@@ -30,6 +30,7 @@ public final class UserNavigator {
     private String loginEmail;
     private String loginMessage;
     private String assistantContext = "";
+    private java.util.function.Consumer<String> assistantApply;
 
     public UserNavigator(Stage stage, UserApplicationContext context) {
         this.stage = Objects.requireNonNull(stage);
@@ -37,9 +38,12 @@ public final class UserNavigator {
         this.views = new FxmlViewLoader(context, this);
         context.session().authenticatedProperty().addListener((observable, before, authenticated) -> {
             if (!authenticated) {
+                javafx.stage.Window.getWindows().stream().filter(window -> window instanceof Stage dialog && dialog.getOwner() == stage)
+                        .toList().forEach(javafx.stage.Window::hide);
                 if (assistantStage != null) assistantStage.close();
                 assistantStage = null;
                 assistantContext = "";
+                assistantApply = null;
                 visibleChat = null;
                 shell = null;
                 shellController = null;
@@ -66,7 +70,12 @@ public final class UserNavigator {
         dialog.setScene(scene); dialog.show(); return dialog;
     }
     public void showAssistant(long conversationId, String messageContext) {
+        showAssistant(conversationId, messageContext, null);
+    }
+
+    public void showAssistant(long conversationId, String messageContext, java.util.function.Consumer<String> applyDraft) {
         assistantContext = messageContext == null ? "" : messageContext;
+        assistantApply = applyDraft;
         navigate(ViewRequest.conversation(UserRoute.AI_ASSISTANT, conversationId));
     }
 
@@ -89,6 +98,10 @@ public final class UserNavigator {
     }
 
     public void navigate(ViewRequest request) {
+        if (request.route().profile() != UserRoute.WindowProfile.ASSISTANT) {
+            if (assistantStage != null) assistantStage.close();
+            assistantContext = ""; assistantApply = null;
+        }
         if (request.route().profile() != UserRoute.WindowProfile.ASSISTANT) context.chat().clearSelection();
         visibleChat = null;
         Objects.requireNonNull(request);
@@ -174,9 +187,9 @@ public final class UserNavigator {
         };
         if (request.route() == UserRoute.AI_ASSISTANT) {
             var loaded = views.load("/fxml/dialogs/ai-assistant-popup.fxml");
-            ((AiAssistantPopupController) loaded.controller()).present(request.entityId().orElseThrow().value());
-            ((AiAssistantPopupController) loaded.controller()).prefill(assistantContext);
+            ((AiAssistantPopupController) loaded.controller()).present(request.entityId().orElseThrow().value(), assistantContext, assistantApply);
             assistantContext = "";
+            assistantApply = null;
             loaded.root().setUserData(request);
             return loaded.root();
         }

@@ -40,6 +40,7 @@
     </HBox>
     <HBox spacing="10" alignment="CENTER_LEFT">
       <Label text="From" styleClass="muted-text" />
+      <TextField fx:id="reportedUsernameField" promptText="Reported username" />
       <DatePicker fx:id="fromDate" prefWidth="150" />
       <Label text="To" styleClass="muted-text" />
       <DatePicker fx:id="toDate" prefWidth="150" />

@@ -13,6 +13,13 @@ public final class PredefinedAssistantService implements AssistantService {
 
     public PredefinedAssistantService(ChatService chat) { this.chat = Objects.requireNonNull(chat); }
 
+    @Override public ValidationResult<String> suggest(String mode, String text) {
+        if (!List.of("REWRITE", "SUGGEST").contains(Objects.requireNonNullElse(mode, "")) || text == null || text.isBlank()) {
+            return ValidationResult.failure(List.of(ValidationError.global("Choose a mode and enter a draft.")));
+        }
+        return ValidationResult.success(text.strip());
+    }
+
     @Override public ValidationResult<String> reply(long conversationId, String prompt) {
         if (prompt == null || prompt.isBlank()) {
             return ValidationResult.failure(List.of(ValidationError.field("prompt", "Enter a prompt")));

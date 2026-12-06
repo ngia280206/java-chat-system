@@ -8,12 +8,23 @@ public class RequestRouter {
     private final SocialHandler social;
     private final ChatHandler chat;
     private final PresenceHandler presence;
+    private final AdminHandler admin;
+    private final ReportHandler reports;
+    private final AssistantHandler assistant;
 
     public RequestRouter(AuthHandler auth, SocialHandler social, ChatHandler chat, PresenceHandler presence) {
+        this(auth, social, chat, presence, null, null, null);
+    }
+
+    public RequestRouter(AuthHandler auth, SocialHandler social, ChatHandler chat, PresenceHandler presence,
+                         AdminHandler admin, ReportHandler reports, AssistantHandler assistant) {
         this.auth = auth;
         this.social = social;
         this.chat = chat;
         this.presence = presence;
+        this.admin = admin;
+        this.reports = reports;
+        this.assistant = assistant;
     }
 
     public ApiResponse handle(ApiRequest request) {
@@ -68,8 +79,41 @@ public class RequestRouter {
             case "PRESENCE_HEARTBEAT":
             case "PRESENCE_OFFLINE":
                 return presence.handle(request);
+            case "ADMIN_USERS":
+            case "ADMIN_USER_GET":
+            case "ADMIN_USER_CREATE":
+            case "ADMIN_USER_UPDATE":
+            case "ADMIN_USER_DELETE":
+            case "ADMIN_USER_LOCK":
+            case "ADMIN_USER_PASSWORD":
+            case "ADMIN_LOGINS":
+            case "ADMIN_FRIENDS":
+            case "ADMIN_GROUPS":
+            case "ADMIN_GROUP_GET":
+            case "ADMIN_GROUP_MEMBERS":
+            case "ADMIN_USER_ACTIVITY_EVENTS":
+            case "ADMIN_GROUP_ACTIVITY_EVENTS":
+            case "ADMIN_REGISTRATIONS":
+            case "ADMIN_FRIEND_COUNTS":
+            case "ADMIN_ACTIVITY":
+            case "ADMIN_MONTHS":
+            case "ADMIN_DASHBOARD":
+                return admin == null ? unavailable(request) : admin.handle(request);
+            case "REPORT_SUBMIT":
+            case "REPORT_MINE":
+            case "REPORT_GET":
+            case "ADMIN_REPORTS":
+            case "ADMIN_REPORT_GET":
+            case "ADMIN_REPORT_MODERATE":
+                return reports == null ? unavailable(request) : reports.handle(request);
+            case "ASSIST_DRAFT":
+                return assistant == null ? unavailable(request) : assistant.handle(request);
             default:
                 return new ApiResponse(request.getRequestId(), false, null, "INVALID_REQUEST_TYPE", "Invalid request type: " + type);
         }
+    }
+
+    private ApiResponse unavailable(ApiRequest request) {
+        return new ApiResponse(request.getRequestId(), false, null, "SERVICE_UNAVAILABLE", "Dịch vụ chưa được cấu hình.");
     }
 }

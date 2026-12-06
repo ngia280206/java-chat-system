@@ -72,7 +72,7 @@ public final class FxmlViewLoader {
         if (type == ChangePasswordController.class) return new ChangePasswordController(context.auth(), navigator);
         if (type == SpamReportsController.class) return new SpamReportsController(context.reports(), navigator);
         if (type == ReportDetailController.class) return new ReportDetailController(context.reports(), navigator);
-        if (type == NewReportDialogController.class) return new NewReportDialogController(context.reports(), context.chat());
+        if (type == NewReportDialogController.class) return new NewReportDialogController(context.reports(), context.chat(), context.session());
         throw new IllegalArgumentException("No explicit controller constructor for " + type.getName());
     }
 }

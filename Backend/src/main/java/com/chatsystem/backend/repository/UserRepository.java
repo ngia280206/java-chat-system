@@ -90,7 +90,7 @@ public class UserRepository {
     }
     public boolean updatePasswordHash(long userId, String passwordHash) throws SQLException {
         try (Connection connection = connectionFactory.getConnection()) {
-            PreparedStatement statement = connection.prepareStatement("UPDATE chat.users SET password_hash = ? WHERE user_id = ?");
+            PreparedStatement statement = connection.prepareStatement("UPDATE chat.users SET password_hash = ? WHERE user_id = ? AND status <> 'DELETED'");
             statement.setString(1, passwordHash);
             statement.setLong(2, userId);
             int rowsAffected = statement.executeUpdate();

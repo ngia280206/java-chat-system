@@ -234,6 +234,25 @@ public class MessageRepository {
             }
         }
     }
+    public boolean isVisible(long actorId, long messageId) throws SQLException {
+        String sql = """
+                SELECT 1 FROM chat.messages m
+                JOIN chat.conversation_members cm ON cm.conversation_id = m.conversation_id
+                JOIN chat.users u ON u.user_id = cm.user_id
+                WHERE m.message_id = ? AND cm.user_id = ? AND cm.left_at IS NULL AND u.status = 'ACTIVE'
+                    AND m.message_seq > cm.history_cleared_through_seq
+                    AND NOT EXISTS (SELECT 1 FROM chat.message_hidden_for_users h
+                        WHERE h.user_id = cm.user_id AND h.message_id = m.message_id)
+                """;
+        try (var connection = factory.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, messageId);
+            statement.setLong(2, actorId);
+            try (var result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
+
     public void hide(long actorId, long messageId) throws SQLException {
         try (var conn = factory.getConnection()) {
             try (var stmt = conn.prepareStatement("SELECT chat.hide_message(?, ?)")) {

@@ -1,27 +1,108 @@
 package com.chatsystem.admin.controller;
-import com.chatsystem.admin.navigation.*;import com.chatsystem.shared.model.*;import com.chatsystem.shared.model.status.UserStatus;import com.chatsystem.shared.service.AdminService;import com.chatsystem.shared.validation.*;import javafx.collections.*;import javafx.fxml.FXML;import javafx.scene.control.*;import java.util.*;
-public final class UserDetailsController{
- private final AdminService service;private final AdminNavigator navigator;private long id;@FXML private Label initialsLabel,nameLabel,emailLabel,statusLabel,createdLabel,usernameLabel,addressLabel,birthLabel,genderLabel;@FXML private Button backButton,restrictButton,historyButton,editButton,passwordButton,deleteButton;@FXML private ListView<LoginEvent> historyList;@FXML private ListView<ActivityEvent> activityList;@FXML private ListView<UserAccount> friendsList;
- public UserDetailsController(AdminService s,AdminNavigator n){service=s;navigator=n;}@FXML private void initialize(){activityList.setCellFactory(v->new com.chatsystem.admin.ui.cell.ActivityEventCell());backButton.setOnAction(e->navigator.navigate(ViewRequest.of(AdminRoute.USERS)));restrictButton.setOnAction(e->confirmRestriction());
-  editButton.setOnAction(e->{service.getUser(id).ifPresent(u->{com.chatsystem.admin.ui.AdminAccountDialogs.showEditor(service,u);present(id);});});
-  passwordButton.setOnAction(e->service.getUser(id).ifPresent(u->com.chatsystem.admin.ui.AdminAccountDialogs.showPassword(service,u)));
-  deleteButton.setOnAction(e->confirmDelete());
-  historyButton.setOnAction(e->{if(historyList!=null)historyList.setItems(FXCollections.observableArrayList(service.getLoginHistory(id)));});}
- private void confirmDelete(){
-  UserAccount user=service.getUser(id).orElse(null); if(user==null)return;
-  Alert alert=new Alert(Alert.AlertType.CONFIRMATION,"Delete @"+user.getUsername()+"? The demo will mark this account as deleted.",ButtonType.OK,ButtonType.CANCEL);
-  alert.setHeaderText("Confirm account deletion");
-  if(alert.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK){service.deleteUser(id);navigator.navigate(ViewRequest.of(AdminRoute.USERS));}
- }
- private void confirmRestriction(){UserAccount user=service.getUser(id).orElse(null);if(user==null)return;String action=user.getStatus()==UserStatus.LOCKED?"unlock":"restrict";Alert alert=new Alert(Alert.AlertType.CONFIRMATION,"Confirm that you want to "+action+" "+user.getDisplayName()+"?",ButtonType.OK,ButtonType.CANCEL);alert.setHeaderText("Confirm account change");if(alert.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK)toggleRestriction(true);}
- public void present(long userId){id=userId;UserAccount u=service.getUser(id).orElseThrow(()->new IllegalArgumentException("Unknown user "+id));if(nameLabel!=null){nameLabel.setText(u.getDisplayName());initialsLabel.setText(com.chatsystem.admin.ui.cell.RowLayout.initials(u.getDisplayName()));emailLabel.setText(u.getEmail());
-  addressLabel.setText("Address: "+(u.getAddress().isBlank()?"Not supplied":u.getAddress()));
-  birthLabel.setText("Date of birth: "+(u.getDateOfBirth()==null?"Not supplied":u.getDateOfBirth()));
-  genderLabel.setText("Gender: "+u.getGender());
-  friendsList.setItems(FXCollections.observableArrayList(service.getFriendIds(id).stream().map(fid->service.getUser(fid).orElse(null)).filter(Objects::nonNull).toList()));
-  friendsList.setPlaceholder(new Label("No friends to display"));
-  friendsList.setCellFactory(v->new ListCell<>(){@Override protected void updateItem(UserAccount friend,boolean empty){super.updateItem(friend,empty);setText(empty||friend==null?null:friend.getDisplayName()+"  @"+friend.getUsername());}});
-  boolean deleted=u.getStatus()==UserStatus.DELETED;editButton.setDisable(deleted);passwordButton.setDisable(deleted);deleteButton.setDisable(deleted);restrictButton.setDisable(deleted);
-  usernameLabel.setText("@"+u.getUsername()+"  •  ID "+u.getId());createdLabel.setText("Joined "+u.getCreatedAt());statusLabel.setText(u.getStatus().name());restrictButton.setText(u.getStatus()==UserStatus.LOCKED?"Unlock user":"Restrict user");historyList.setItems(FXCollections.observableArrayList(service.getLoginHistory(id).stream().limit(4).toList()));historyList.setCellFactory(v->new ListCell<>(){@Override protected void updateItem(LoginEvent e,boolean empty){super.updateItem(e,empty);setText(empty||e==null?null:e.loggedInAt()+"  •  "+e.device()+"  •  "+e.location());}});activityList.setItems(FXCollections.observableArrayList(service.getUserActivity(id).stream().limit(3).toList()));}}
- public ValidationResult<Void> toggleRestriction(boolean confirmed){if(!confirmed)return ValidationResult.failure(List.of(new ValidationError("confirmation","Confirmation required")));UserAccount u=service.getUser(id).orElse(null);if(u==null)return ValidationResult.failure(List.of(new ValidationError("user","User no longer exists")));var r=u.getStatus()==UserStatus.LOCKED?service.unlockUser(id):service.lockUser(id);present(id);return r;}
+
+import com.chatsystem.admin.navigation.*;
+import com.chatsystem.admin.ui.AdminAccountDialogs;
+import com.chatsystem.shared.model.*;
+import com.chatsystem.shared.model.status.UserStatus;
+import com.chatsystem.shared.service.AdminService;
+import com.chatsystem.shared.remote.RemoteService;
+import com.chatsystem.shared.ui.ServiceTasks;
+import com.chatsystem.shared.validation.*;
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import java.util.*;
+
+public final class UserDetailsController {
+    private final AdminService service;
+    private final AdminNavigator navigator;
+    private long id;
+    @FXML private Label initialsLabel, nameLabel, emailLabel, statusLabel, createdLabel, usernameLabel, addressLabel, birthLabel, genderLabel, feedbackLabel;
+    @FXML private Button backButton, restrictButton, historyButton, editButton, passwordButton, deleteButton;
+    @FXML private ListView<LoginEvent> historyList;
+    @FXML private ListView<ActivityEvent> activityList;
+    @FXML private ListView<UserAccount> friendsList;
+
+    public UserDetailsController(AdminService service, AdminNavigator navigator) { this.service = service; this.navigator = navigator; }
+
+    @FXML private void initialize() {
+        activityList.setCellFactory(view -> new com.chatsystem.admin.ui.cell.ActivityEventCell());
+        historyList.setCellFactory(view -> new ListCell<>() {
+            @Override protected void updateItem(LoginEvent event, boolean empty) {
+                super.updateItem(event, empty);
+                setText(empty || event == null ? null : event.loggedInAt() + " · " + event.device() + " · " + event.location());
+            }
+        });
+        friendsList.setPlaceholder(new Label("No friends to display"));
+        friendsList.setCellFactory(view -> new ListCell<>() {
+            @Override protected void updateItem(UserAccount user, boolean empty) {
+                super.updateItem(user, empty); setText(empty || user == null ? null : user.getDisplayName() + " @" + user.getUsername());
+            }
+        });
+        backButton.setOnAction(event -> navigator.navigate(ViewRequest.of(AdminRoute.USERS)));
+        historyButton.setOnAction(event -> present(id));
+        editButton.setOnAction(event -> service.getUser(id).ifPresent(user -> { AdminAccountDialogs.showEditor(service, user); render(); }));
+        passwordButton.setOnAction(event -> service.getUser(id).ifPresent(user -> AdminAccountDialogs.showPassword(service, user)));
+        deleteButton.setOnAction(event -> confirmDelete());
+        restrictButton.setOnAction(event -> confirmRestriction());
+    }
+
+    public void present(long userId) {
+        id = userId;
+        if (!(service instanceof RemoteService)) { render(); return; }
+        ServiceTasks.latest(service, feedbackLabel, "Loading account…", () -> {
+            try { service.loadUser(userId); return true; }
+            catch (java.io.IOException error) { throw new IllegalStateException(error.getMessage(), error); }
+        }, ignored -> render());
+    }
+
+    private void render() {
+        UserAccount user = service.getUser(id).orElse(null);
+        if (user == null || nameLabel == null) return;
+        nameLabel.setText(user.getDisplayName()); emailLabel.setText(user.getEmail());
+        initialsLabel.setText(com.chatsystem.admin.ui.cell.RowLayout.initials(user.getDisplayName()));
+        usernameLabel.setText("@" + user.getUsername() + " · ID " + id);
+        addressLabel.setText("Address · " + (user.getAddress().isBlank() ? "Not supplied" : user.getAddress()));
+        birthLabel.setText("Date of birth · " + Objects.toString(user.getDateOfBirth(), "Not supplied"));
+        genderLabel.setText("Gender · " + user.getGender()); createdLabel.setText("Joined " + user.getCreatedAt());
+        statusLabel.setText(user.getStatus().name()); restrictButton.setText(user.getStatus() == UserStatus.LOCKED ? "Unlock user" : "Restrict user");
+        boolean deleted = user.getStatus() == UserStatus.DELETED;
+        editButton.setDisable(deleted); passwordButton.setDisable(deleted); deleteButton.setDisable(deleted); restrictButton.setDisable(deleted);
+        friendsList.setItems(FXCollections.observableArrayList(service.getFriendIds(id).stream()
+                .map(friend -> service.getUser(friend).orElse(null)).filter(Objects::nonNull).toList()));
+        historyList.setItems(FXCollections.observableArrayList(service.getLoginHistory(id)));
+        activityList.setItems(FXCollections.observableArrayList(service.getUserActivity(id)));
+        feedbackLabel.setText("");
+    }
+
+    private boolean confirm(String message) {
+        return new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.OK, ButtonType.CANCEL)
+                .showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+    }
+
+    private void confirmDelete() {
+        UserAccount user = service.getUser(id).orElse(null);
+        if (user == null || !confirm("Delete @" + user.getUsername() + "?")) return;
+        ServiceTasks.run(service, feedbackLabel, "Deleting account…", () -> service.deleteUser(id), result -> {
+            if (result.isSuccess()) navigator.navigate(ViewRequest.of(AdminRoute.USERS));
+            else feedbackLabel.setText(result.errors().get(0).message());
+        });
+    }
+
+    private void confirmRestriction() {
+        UserAccount user = service.getUser(id).orElse(null);
+        if (user == null || !confirm((user.getStatus() == UserStatus.LOCKED ? "Unlock " : "Restrict ") + user.getDisplayName() + "?")) return;
+        ServiceTasks.run(service, feedbackLabel, "Updating account…", () -> toggleRestriction(true), result -> {
+            render(); feedbackLabel.setText(result.isSuccess() ? "Account updated" : result.errors().get(0).message());
+        });
+    }
+
+    public ValidationResult<Void> toggleRestriction(boolean confirmed) {
+        if (!confirmed) return ValidationResult.failure(List.of(ValidationError.global("Confirmation required")));
+        UserAccount user = service.getUser(id).orElse(null);
+        if (user == null) return ValidationResult.failure(List.of(ValidationError.global("User is unavailable")));
+        var result = user.getStatus() == UserStatus.LOCKED ? service.unlockUser(id) : service.lockUser(id);
+        if (!(service instanceof RemoteService)) render();
+        return result;
+    }
 }

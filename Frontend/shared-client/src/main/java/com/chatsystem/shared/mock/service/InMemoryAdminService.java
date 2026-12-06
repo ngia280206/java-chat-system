@@ -296,6 +296,7 @@ public final class InMemoryAdminService implements AdminService {
         }
         target.setStatus(UserStatus.LOCKED);
         report.review(ReportStatus.REVIEWED, "Suspension: " + notes.strip());
+        report.synchronize(ReportStatus.REVIEWED, report.getReviewNotes(), "SUSPEND", target.getUsername());
         return ValidationResult.success(null);
     }
 
@@ -305,6 +306,8 @@ public final class InMemoryAdminService implements AdminService {
             return failure("Choose a pending report and enter review notes");
         }
         report.review(status, decision + notes.strip());
+        String action = status == ReportStatus.DISMISSED ? "DISMISS" : decision.isEmpty() ? "REVIEW" : "WARN";
+        report.synchronize(status, report.getReviewNotes(), action, getUser(report.getReportedUserId()).map(UserAccount::getUsername).orElse(""));
         return ValidationResult.success(null);
     }
 
@@ -342,7 +345,7 @@ public final class InMemoryAdminService implements AdminService {
         return ValidationResult.success(null);
     }
 
-    private void refresh() {
+    @Override public void refresh() {
         groups.setAll(store.getConversations().stream().filter(c -> c.getType() == ConversationType.GROUP)
                 .sorted(Comparator.comparingLong(Conversation::getId)).toList());
         metrics.set(new DashboardMetrics(store.getUsers().size(),
@@ -371,6 +374,107 @@ public final class InMemoryAdminService implements AdminService {
 
     private static Comparator<ActivityEvent> activityOrder() {
         return Comparator.comparing(ActivityEvent::occurredAt).thenComparingLong(ActivityEvent::id).reversed();
+    }
+
+    @Override public ValidationResult<UserAccount> createUser(String name, String username, String email,
+            String address, LocalDate birthDate, String gender, String initialPassword) {
+        if (initialPassword == null || initialPassword.length() < 8
+                || initialPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
+                || !initialPassword.matches(".*[A-Z].*") || !initialPassword.matches(".*[a-z].*")
+                || !initialPassword.matches(".*[0-9].*")
+                || initialPassword.chars().noneMatch(c -> !Character.isLetterOrDigit(c) && !Character.isWhitespace(c))) {
+            return failure("Use uppercase, lowercase, a digit and a special character, with 8–72 UTF-8 bytes.");
+        }
+        var result = createUser(name, username, email, address, birthDate, gender);
+        result.value().ifPresent(user -> store.replaceMockPassword(user.getId(), initialPassword));
+        return result;
+    }
+
+    @Override public List<SpamReport> searchReports(ReportFilter filter) {
+        List<SpamReport> scoped = store.getReports().stream()
+                .filter(report -> range(report.getCreatedAt(), filter.from(), filter.until()))
+                .filter(report -> getUser(report.getReportedUserId()).map(user -> MockServiceQueries.normalize(user.getUsername())
+                        .contains(MockServiceQueries.normalize(filter.reportedUsername()))).orElse(false))
+                .filter(report -> filter.conversationId() == null || getMessage(report.getMessageId())
+                        .map(message -> filter.conversationId() == message.getConversationId()).orElse(false)).toList();
+        return MockServiceQueries.reports(scoped, store.getUsers(), filter.query(),
+                filter.status() == null ? null : ReportStatus.valueOf(filter.status()),
+                ReportService.ReportSort.valueOf(Objects.requireNonNullElse(filter.sort(), "NEWEST")), filter.page(), filter.pageSize());
+    }
+
+    private List<UserAccount> statisticalUsers(StatsFilter filter) {
+        Comparator<UserAccount> order = switch (Objects.requireNonNullElse(filter.sort(), "NAME")) {
+            case "NAME" -> Comparator.comparing(user -> MockServiceQueries.normalize(user.getDisplayName()));
+            case "NEWEST" -> Comparator.comparing(UserAccount::getCreatedAt).reversed();
+            case "OLDEST" -> Comparator.comparing(UserAccount::getCreatedAt);
+            default -> throw new IllegalArgumentException("Unsupported statistics sort.");
+        };
+        return store.getUsers().stream().filter(user -> MockServiceQueries.normalize(user.getDisplayName())
+                .contains(MockServiceQueries.normalize(filter.query()))).sorted(order.thenComparingLong(UserAccount::getId)).toList();
+    }
+
+    @Override public List<UserAccount> findRegistrations(StatsFilter filter) {
+        return statisticalUsers(filter).stream().filter(user -> range(user.getCreatedAt(), filter.from(), filter.until())).toList();
+    }
+
+    @Override public List<FriendRow> findFriendCounts(StatsFilter filter) {
+        List<FriendRow> rows = new ArrayList<>();
+        for (UserAccount user : statisticalUsers(filter)) {
+            List<Long> direct = getFriendIds(user.getId());
+            Set<Long> extended = new HashSet<>(direct);
+            for (long friend : direct) extended.addAll(getFriendIds(friend));
+            extended.remove(user.getId());
+            if (threshold(direct.size(), filter)) rows.add(new FriendRow(user, direct.size(), extended.size()));
+        }
+        return rows;
+    }
+
+    @Override public List<ActivityRow> findActivity(StatsFilter filter) {
+        List<ActivityRow> rows = new ArrayList<>();
+        for (UserAccount user : statisticalUsers(filter)) {
+            long opens = getUserActivity(user.getId()).stream().filter(event -> event.type() == ActivityType.APP_OPEN
+                    && range(event.occurredAt(), filter.from(), filter.until())).count();
+            Set<Long> people = new HashSet<>(), groups = new HashSet<>();
+            for (Message message : store.getMessages()) {
+                if (message.getSenderId() != user.getId() || !range(message.getSentAt(), filter.from(), filter.until())) continue;
+                Conversation conversation = store.getConversations().stream().filter(c -> c.getId() == message.getConversationId()).findFirst().orElseThrow();
+                if (conversation.getType() == ConversationType.GROUP) groups.add(conversation.getId());
+                else store.getMembers().stream().filter(member -> member.getConversationId() == conversation.getId()
+                        && member.getUserId() != user.getId()).forEach(member -> people.add(member.getUserId()));
+            }
+            long value = switch (Objects.requireNonNullElse(filter.metric(), "opens")) {
+                case "opens" -> opens; case "people" -> people.size(); case "groups" -> groups.size();
+                default -> throw new IllegalArgumentException("Unsupported activity metric.");
+            };
+            if (opens + people.size() + groups.size() > 0 && threshold(value, filter)) {
+                rows.add(new ActivityRow(user, opens, people.size(), groups.size()));
+            }
+        }
+        return rows;
+    }
+
+    @Override public List<MonthRow> findMonths(int year) {
+        List<MonthRow> rows = new ArrayList<>();
+        for (int month = 1; month <= 12; month++) {
+            Instant start = LocalDate.of(year, month, 1).atStartOfDay().toInstant(ZoneOffset.UTC);
+            Instant end = LocalDate.of(year, month, 1).plusMonths(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+            rows.add(new MonthRow(month, store.getUsers().stream().filter(user -> range(user.getCreatedAt(), start, end)).count(),
+                    store.getActivityEvents().stream().filter(event -> event.type() == ActivityType.APP_OPEN
+                            && range(event.occurredAt(), start, end)).map(ActivityEvent::userId).distinct().count()));
+        }
+        return rows;
+    }
+
+    private boolean range(Instant time, Instant start, Instant end) {
+        return (start == null || !time.isBefore(start)) && (end == null || time.isBefore(end));
+    }
+
+    private boolean threshold(long value, StatsFilter filter) {
+        if (filter.threshold() == null) return true;
+        return switch (Objects.requireNonNullElse(filter.operator(), "=")) {
+            case "=" -> value == filter.threshold(); case "<" -> value < filter.threshold(); case ">" -> value > filter.threshold();
+            default -> throw new IllegalArgumentException("Unsupported comparison.");
+        };
     }
 
     private static <T> ValidationResult<T> failure(String message) {

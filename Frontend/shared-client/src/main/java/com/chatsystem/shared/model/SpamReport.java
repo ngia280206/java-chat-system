@@ -15,6 +15,8 @@ public final class SpamReport {
     private final Instant createdAt;
     private final ReadOnlyObjectWrapper<ReportStatus> status = new ReadOnlyObjectWrapper<>(this, "status");
     private final ReadOnlyStringWrapper reviewNotes = new ReadOnlyStringWrapper(this, "reviewNotes");
+    private String action = "";
+    private String reportedUsername = "";
 
     public SpamReport(long id, long reporterId, long reportedUserId, long messageId, String reason, Instant createdAt) {
         this.id = id;
@@ -43,6 +45,19 @@ public final class SpamReport {
     public ReadOnlyObjectProperty<ReportStatus> statusProperty() { return status.getReadOnlyProperty(); }
 
     public String getReviewNotes() { return reviewNotes.get(); }
+    public String getAction() { return action; }
+    public String getReportedUsername() { return reportedUsername; }
+
+    public void synchronize(ReportStatus status, String notes, String action, String reportedUsername) {
+        if (this.status.get() != ReportStatus.PENDING && status == ReportStatus.PENDING) {
+            this.reportedUsername = Objects.requireNonNullElse(reportedUsername, "");
+            return;
+        }
+        this.action = Objects.requireNonNullElse(action, "");
+        this.reportedUsername = Objects.requireNonNullElse(reportedUsername, "");
+        reviewNotes.set(Objects.requireNonNullElse(notes, ""));
+        this.status.set(Objects.requireNonNull(status));
+    }
     public ReadOnlyStringProperty reviewNotesProperty() { return reviewNotes.getReadOnlyProperty(); }
 
     /** Records a moderation decision; account sanctions are a separate service operation. */

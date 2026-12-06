@@ -16,6 +16,7 @@ public final class MessageBubble extends ListCell<Message> {
     private final LongFunction<String> displayName;
     private final Consumer<Message> hide;
     private final Consumer<Message> ask;
+    private final Consumer<Message> report;
     private final LongFunction<com.chatsystem.shared.model.UserAccount> users;
 
     public MessageBubble() { this(-1, id -> "Member #" + id, null, null); }
@@ -27,10 +28,17 @@ public final class MessageBubble extends ListCell<Message> {
 
     public MessageBubble(long currentUserId, LongFunction<String> displayName,
                          Consumer<Message> hide, Consumer<Message> ask, LongFunction<com.chatsystem.shared.model.UserAccount> users) {
+        this(currentUserId, displayName, hide, ask, users, null);
+    }
+
+    public MessageBubble(long currentUserId, LongFunction<String> displayName,
+                         Consumer<Message> hide, Consumer<Message> ask,
+                         LongFunction<com.chatsystem.shared.model.UserAccount> users, Consumer<Message> report) {
         this.currentUserId = currentUserId;
         this.displayName = displayName;
         this.hide = hide;
         this.ask = ask;
+        this.report = report;
         this.users = users;
     }
 
@@ -80,9 +88,14 @@ public final class MessageBubble extends ListCell<Message> {
             var menu = new ContextMenu(hideItem);
             menu.getStyleClass().add("message-context-menu");
             if (message.isReadable() && message.getPayload() == null && ask != null) {
-                MenuItem assistantItem = new MenuItem("Ask AI about this message");
+                MenuItem assistantItem = new MenuItem("Help with my draft");
                 assistantItem.setOnAction(event -> ask.accept(message));
                 menu.getItems().add(assistantItem);
+            }
+            if (report != null && !mine) {
+                MenuItem reportItem = new MenuItem("Report spam");
+                reportItem.setOnAction(event -> report.accept(message));
+                menu.getItems().add(reportItem);
             }
             setContextMenu(menu);
         }
