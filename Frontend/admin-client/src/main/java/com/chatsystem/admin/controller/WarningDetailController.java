@@ -9,6 +9,8 @@ import com.chatsystem.shared.ui.ServiceTasks;
 import com.chatsystem.shared.validation.*;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+
+import java.io.IOException;
 import java.util.*;
 
 public final class WarningDetailController implements DisposableController {
@@ -73,17 +75,30 @@ public final class WarningDetailController implements DisposableController {
         if (new Alert(Alert.AlertType.CONFIRMATION, decision + " this report?", ButtonType.OK, ButtonType.CANCEL)
                 .showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         String notes = notesArea.getText();
-        ServiceTasks.run(service, validationLabel, "Recording decision…", () -> decide(decision, notes, true), result -> {
-            render(); validationLabel.setText(result.isSuccess() ? "Decision recorded" : result.errors().get(0).message());
+        ServiceTasks.run(service, validationLabel, "Recording decision…", () -> decide(decision, notes, true), 
+        result -> {
+            if (result.isSuccess()) render(); 
+            else {
+                present(reportId); // refresh report in case it was resolved by another admin
+            }
+            validationLabel.setText(result.isSuccess() ? "Decision recorded" : result.errors().get(0).message());
         });
     }
 
     private void render() {
         if (disposed) return;
-        report = service.getReport(reportId).orElse(null); unavailable = report == null;
+        report = service.getReport(reportId).orElse(null);
+        if ( report == null || report.getStatus() == ReportStatus.DISMISSED || report.getStatus() == ReportStatus.REVIEWED) unavailable = true;
+        else unavailable = false;
         if (caseLabel == null) return;
         setActionsDisabled(unavailable || report.getStatus() != ReportStatus.PENDING);
-        if (unavailable) { reasonLabel.setText("Report is unavailable"); return; }
+        if (report == null) {
+            statusLabel.setText("Unavailable");
+            reasonLabel.setText("Report is unavailable");
+            notesArea.clear();
+            notesArea.setEditable(false);
+            return;
+        }
         caseLabel.setText("CASE WR-" + report.getId() + " · MESSAGE " + report.getMessageId());
         statusLabel.setText(report.getStatus().name()); reasonLabel.setText(report.getReason());
         reportedUserLabel.setText(service.getUser(report.getReportedUserId()).map(UserAccount::getDisplayName).orElse(report.getReportedUsername()));
@@ -91,7 +106,11 @@ public final class WarningDetailController implements DisposableController {
         messageLabel.setText(messageText());
         boolean pending = report.getStatus() == ReportStatus.PENDING;
         notesArea.setEditable(pending);
-        if (!pending) notesArea.setText(report.getAction() + " · " + report.getReviewNotes());
+        if (!pending) {
+            String action = report.getAction();
+            if (action == null || action.isBlank()) notesArea.setText(report.getReviewNotes());
+            else notesArea.setText(action + " · " + report.getReviewNotes());
+        }
     }
 
     private void setActionsDisabled(boolean disabled) {

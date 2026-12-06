@@ -44,7 +44,8 @@ public class AdminService {
     }
 
     public void deleteUser(String token, long userId) throws SQLException {
-        requireAdmin(token);
+        UserAccount actor = requireAdmin(token);
+        if (actor.getId() == userId) throw new SQLException("Cannot delete your own account.", "42501");
         requireTarget(userId);
         admin.softDeleteUser(userId);
         sessions.invalidateUserSessions(userId);

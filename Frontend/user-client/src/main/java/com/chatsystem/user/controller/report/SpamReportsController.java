@@ -7,6 +7,7 @@ import com.chatsystem.shared.ui.ServiceTasks;
 import com.chatsystem.user.navigation.*;
 import com.chatsystem.user.ui.cell.ReportCell;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import java.util.*;
@@ -33,6 +34,14 @@ public final class SpamReportsController {
         statusChoice.setValue("Status: all");
         sortChoice.getItems().setAll(ReportService.ReportSort.values()); sortChoice.setValue(ReportService.ReportSort.NEWEST);
         statusChoice.valueProperty().addListener((o, a, b) -> search()); sortChoice.valueProperty().addListener((o, a, b) -> search());
+        reports.getReports().addListener((ListChangeListener<SpamReport>) change -> {
+            while (change.next()) {
+                if (change.wasAdded() || change.wasRemoved()) {
+                    search();
+                    break;
+                }
+            }
+        });
         refresh();
     }
 
