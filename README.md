@@ -80,6 +80,21 @@ Chờ dòng `Backend listening on port 8080`, rồi mở client. Giữ terminal 
 
 Trên cùng máy, hai client mặc định kết nối tới `localhost:8080`. Để dừng ứng dụng, đóng cửa sổ client hoặc nhấn `Ctrl + C` trong terminal tương ứng. Dừng backend bằng `Ctrl + C` trong terminal backend.
 
+## Cấu hình trợ lý LLM
+
+Backend đọc ba biến môi trường dưới đây khi khởi động. Endpoint cần nhận JSON kiểu Chat Completions với `model`, `messages`, `stream=false`, `max_tokens` và trả văn bản tại `choices[0].message.content`.
+
+```powershell
+$env:LLM_API_URL = 'https://provider.example/v1/chat/completions'
+$env:LLM_API_KEY = 'replace-with-your-api-key'
+$env:LLM_MODEL = 'replace-with-your-model'
+.\gradlew.bat :backend:run
+```
+
+Thay các giá trị mẫu bằng cấu hình nhà cung cấp của bạn. Backend dùng header `Authorization: Bearer …`, chờ kết nối tối đa 5 giây và giới hạn request 10 giây. Thiếu cấu hình, timeout hoặc lỗi nhà cung cấp được trả về trong phản hồi của thao tác trợ lý.
+
+Request `ASSIST_DRAFT` cần token User đang hoạt động và payload gồm `mode` bằng `REWRITE` hoặc `SUGGEST`, cùng `text` là nháp dài tối đa 8.000 ký tự. Kết quả nằm ở `data.text`. Backend gửi nháp và chỉ dẫn xử lý tới nhà cung cấp. Client điều khiển việc áp dụng nháp và gửi tin.
+
 ## Tài khoản thử
 
 Sau khi nạp `Database/scripts/16_seed_demo.sql`, dùng các tài khoản sau.
