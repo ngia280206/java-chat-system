@@ -11,6 +11,7 @@ public final class NewReportDialogController {
 
     private final ReportService reports;
     private final ChatService chat;
+    private com.chatsystem.shared.session.UserSession session;
     @FXML
     private ComboBox<Message> messageChoice;
     @FXML
@@ -23,9 +24,21 @@ public final class NewReportDialogController {
         chat = c;
     }
 
+    public NewReportDialogController(ReportService r, ChatService c, com.chatsystem.shared.session.UserSession session) {
+        this(r, c); this.session = session;
+    }
+
+    public void present(Message message) {
+        if (!messageChoice.getItems().contains(message)) messageChoice.getItems().add(message);
+        messageChoice.setValue(message);
+        messageChoice.setDisable(true);
+    }
+
     @FXML
     private void initialize() {
-        var visible = chat.getConversations().stream().flatMap(c -> chat.getMessages(c.getId()).stream()).toList();
+        var visible = chat.getConversations().stream().flatMap(c -> chat.getMessages(c.getId()).stream())
+                .filter(message -> session == null || session.getCurrentUser() == null
+                        || message.getSenderId() != session.getCurrentUser().getId()).toList();
         messageChoice.setItems(FXCollections.observableArrayList(visible));
         messageChoice.setConverter(new StringConverter<>() {
             public String toString(Message m) {
@@ -45,13 +58,13 @@ public final class NewReportDialogController {
             feedbackLabel.setText("Choose a message");
             return;
         }
-        var result = reports.submitReport(message.getId(), message.getSenderId(), reasonField.getText());
-        if (result.isSuccess()) {
-            messageChoice.getScene().getWindow().hide(); 
-        }else {
-            feedbackLabel.setText(result.errors().get(0).message());
-    
-        }}
+        String reason = reasonField.getText();
+        com.chatsystem.shared.ui.ServiceTasks.run(reports, feedbackLabel, "Submitting report…",
+                () -> reports.submitReport(message.getId(), message.getSenderId(), reason), result -> {
+                    if (result.isSuccess()) messageChoice.getScene().getWindow().hide();
+                    else feedbackLabel.setText(result.errors().get(0).message());
+                });
+    }
 
     @FXML
     private void cancel() {

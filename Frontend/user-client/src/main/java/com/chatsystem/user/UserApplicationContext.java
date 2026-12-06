@@ -18,6 +18,8 @@ import com.chatsystem.shared.remote.RemoteChatService;
 import com.chatsystem.shared.remote.RemoteGroupService;
 import com.chatsystem.shared.remote.RemoteAuthService;
 import com.chatsystem.shared.remote.RemoteProfileService;
+import com.chatsystem.shared.remote.RemoteReportService;
+import com.chatsystem.shared.remote.RemoteAssistantService;
 import com.chatsystem.shared.service.*;
 import com.chatsystem.shared.session.UserSession;
 
@@ -56,15 +58,20 @@ public final class UserApplicationContext implements AutoCloseable {
         var remoteGroups = new RemoteGroupService(client, remoteAuth::getToken, com.chatsystem.shared.ui.AccountTasks::publish, remoteSocial, remoteChat);
         social = remoteSocial; chat = remoteChat; groups = remoteGroups;
         settings = new InMemorySettingsService(store, session);
-        reports = new InMemoryReportService(store, session);
+        var remoteReports = new RemoteReportService(client, remoteAuth::getToken, AccountTasks::publish);
+        var remoteAssistant = new RemoteAssistantService(client, remoteAuth::getToken, AccountTasks::publish);
+        remoteReports.onUnauthorized(remoteAuth::expireSession);
+        remoteAssistant.onUnauthorized(remoteAuth::expireSession);
+        reports = remoteReports;
         admin = new InMemoryAdminService(store);
-        assistant = new PredefinedAssistantService(chat);
+        assistant = remoteAssistant;
         sync = new ClientSyncService(client, remoteAuth::getToken, remoteSocial, remoteChat, remoteGroups);
         sync.onUnauthorized(remoteAuth::expireSession);
         session.currentUserProperty().addListener((observable, before, user) -> {
             if (closed) return;
             dismissDeviceWarning();
             devices.clear();
+            if (before != null) remoteReports.clear();
             if (user == null) sync.stop();
             else {
                 String token = remoteAuth.getToken();
@@ -150,6 +157,8 @@ public final class UserApplicationContext implements AutoCloseable {
         dismissDeviceWarning();
         if (devices != null) devices.clear();
         if (sync != null) sync.close();
+        if (reports instanceof RemoteReportService remote) { remote.clear(); remote.close(); }
+        if (assistant instanceof RemoteAssistantService remote) remote.close();
         if (client != null) client.cancelPending();
     }
 }

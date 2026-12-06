@@ -59,6 +59,7 @@
             <Button text="Older messages" styleClass="inline-link" onAction="#loadOlder" />
             <Region HBox.hgrow="ALWAYS" />
             <Button text="Hide selected messages" styleClass="inline-link" fx:id="hideMessageButton" onAction="#hideSelectedMessages" />
+            <Button text="Report selected" styleClass="inline-link" onAction="#reportSelected" />
           </HBox>
         </VBox>
       </bottom>

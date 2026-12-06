@@ -1,17 +1,46 @@
 package com.chatsystem.user.controller.chat;
+
 import com.chatsystem.shared.service.AssistantService;
+import com.chatsystem.shared.ui.ServiceTasks;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import java.util.Objects;
+import java.util.function.Consumer;
+
 public final class AiAssistantPopupController {
-    private final AssistantService assistant; private long conversationId;
-    @FXML private TextArea promptField; @FXML private Label responseLabel;
-    public AiAssistantPopupController(AssistantService assistant){this.assistant=Objects.requireNonNull(assistant);}
-    public void present(long id){conversationId=id;}
-    public void prefill(String context){if(context!=null&&!context.isBlank())promptField.setText("Summarize this message: "+context);}
-    @FXML private void summarize(){promptField.setText("Summarize the recent conversation");}
-    @FXML private void draft(){promptField.setText("Draft a concise, friendly reply");}
-    @FXML private void explain(){promptField.setText("Explain the selected message in plain language");}
-    @FXML private void send(){var result=assistant.reply(conversationId,promptField.getText()); responseLabel.setText(result.isSuccess()?result.value().orElse(""):result.errors().get(0).message());}
-    @FXML private void close(){promptField.getScene().getWindow().hide();}
+    private final AssistantService assistant;
+    private Consumer<String> apply;
+    private String mode = "REWRITE";
+    private long revision;
+    @FXML private TextArea promptField;
+    @FXML private Label responseLabel, feedbackLabel;
+    @FXML private Button applyDraftButton;
+    @FXML private ToggleButton rewriteButton, suggestButton;
+
+    public AiAssistantPopupController(AssistantService assistant) { this.assistant = Objects.requireNonNull(assistant); }
+    @FXML private void initialize() {
+        promptField.textProperty().addListener((o, a, b) -> { revision++; applyDraftButton.setDisable(true); });
+        applyDraftButton.setDisable(true);
+    }
+    public void present(long id) { }
+    public void present(long id, String draft, Consumer<String> callback) { apply = callback; prefill(draft); }
+    public void prefill(String draft) { promptField.setText(Objects.requireNonNullElse(draft, "")); }
+    @FXML private void rewrite() { mode = "REWRITE"; rewriteButton.setSelected(true); suggestButton.setSelected(false); revision++; applyDraftButton.setDisable(true); }
+    @FXML private void suggest() { mode = "SUGGEST"; rewriteButton.setSelected(false); suggestButton.setSelected(true); revision++; applyDraftButton.setDisable(true); }
+
+    @FXML private void send() {
+        String draft = promptField.getText(), selectedMode = mode; long captured = revision;
+        responseLabel.setText(""); applyDraftButton.setDisable(true);
+        ServiceTasks.run(assistant, feedbackLabel, "Generating draft…", () -> assistant.suggest(selectedMode, draft), result -> {
+            if (captured != revision) { feedbackLabel.setText("The draft changed. Generate again to use the latest text."); return; }
+            if (!result.isSuccess()) { feedbackLabel.setText(result.errors().get(0).message()); return; }
+            responseLabel.setText(result.value().orElseThrow()); feedbackLabel.setText(""); applyDraftButton.setDisable(apply == null);
+        });
+    }
+
+    @FXML public void applyToDraft() {
+        if (apply == null || applyDraftButton.isDisabled()) return;
+        apply.accept(responseLabel.getText()); close();
+    }
+    @FXML private void close() { promptField.getScene().getWindow().hide(); }
 }

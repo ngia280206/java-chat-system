@@ -61,7 +61,7 @@ public abstract class ChatConversationController {
     @FXML private void initialize() {
         messageList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         messageList.setCellFactory(ignored -> new MessageBubble(session.getCurrentUser().getId(), this::displayName, this::requestHide,
-                message -> navigator.showAssistant(conversationId, message.getContent()), id -> directory.apply(id).orElse(null)));
+                message -> assistant(), id -> directory.apply(id).orElse(null), this::reportMessage));
         messageList.setPlaceholder(new Label("No messages yet"));
         messageList.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, event -> {
             var bar = messageList.lookupAll(".scroll-bar").stream().filter(javafx.scene.control.ScrollBar.class::isInstance)
@@ -107,7 +107,7 @@ public abstract class ChatConversationController {
             Conversation conversation = chat.getSelectedConversation();
             if (conversation == null || conversation.getId() != conversationId) return;
             historyReady = true;
-            assistantButton.setDisable(conversation.isEncrypted());
+            assistantButton.setDisable(false);
             conversationTitle.textProperty().unbind();
             conversationTitle.textProperty().bind(chat.directPeer(id).map(UserAccount::displayNameProperty).orElse(conversation.nameProperty()));
             if (conversationList != null) conversationList.getSelectionModel().select(conversation);
@@ -202,7 +202,28 @@ public abstract class ChatConversationController {
     @FXML private void reload() { present(conversationId); }
 
     @FXML private void search() { navigator.navigate(ViewRequest.conversation(UserRoute.MESSAGE_SEARCH, conversationId)); }
-    @FXML private void assistant() { Message selected=messageList.getSelectionModel().getSelectedItem(); navigator.showAssistant(conversationId, selected==null?"":selected.getContent()); }
+    @FXML private void assistant() {
+        long id = conversationId;
+        long userId = session.getCurrentUser().getId();
+        navigator.showAssistant(id, messageField.getText(), text -> {
+            if (messageField.getScene() == null || conversationId != id || session.getCurrentUser() == null
+                    || session.getCurrentUser().getId() != userId) return;
+            messageField.setText(text);
+            messageField.requestFocus();
+        });
+    }
+
+    @FXML private void reportSelected() {
+        Message message = messageList.getSelectionModel().getSelectedItem();
+        if (message == null) { feedback("Choose a message to report"); return; }
+        reportMessage(message);
+    }
+
+    private void reportMessage(Message message) {
+        if (message.getSenderId() == session.getCurrentUser().getId()) { feedback("Choose another user's message"); return; }
+        navigator.showDialog("/fxml/dialogs/new-report.fxml", "Report spam", controller ->
+                ((com.chatsystem.user.controller.report.NewReportDialogController) controller).present(message));
+    }
     @FXML private void confirmAction(){if(pendingAction!=null)pendingAction.run();cancelAction();}
     @FXML private void cancelAction(){pendingAction=null;confirmationBar.setVisible(false);confirmationBar.setManaged(false);}
     private void confirm(String text,Runnable action){pendingAction=action;confirmationLabel.setText(text);confirmationBar.setManaged(true);confirmationBar.setVisible(true);}
