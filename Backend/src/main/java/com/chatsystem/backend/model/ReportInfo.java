@@ -1,6 +1,8 @@
 package com.chatsystem.backend.model;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 
 public class ReportInfo {
     private long id;
@@ -25,5 +27,24 @@ public class ReportInfo {
         this.createdAt = createdAt;
         this.action = action;
         this.notes = notes;
+    }
+
+    public long getReportedUserId() {
+        return reportedUserId;
+    }
+
+    public Map<String, Object> toMap() {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", id);
+        map.put("messageId", messageId);
+        map.put("reporterId", reporterId);
+        map.put("reportedUserId", reportedUserId);
+        map.put("reportedUsername", reportedUsername);
+        map.put("reason", reason);
+        map.put("status", status);
+        map.put("createdAt", createdAt);
+        map.put("action", action);
+        map.put("notes", notes);
+        return map;
     }
 }
