@@ -103,7 +103,7 @@ public class AuthService {
             throw new IllegalArgumentException("The credential changed. Sign in again.");
         }
     }
-    private static void validatePassword(String value) {
+    static void validatePassword(String value) {
         if (value == null || value.length() < 8 || value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
                 || !value.matches(".*[0-9].*") || !value.matches(".*[A-Z].*") || !value.matches(".*[a-z].*")
                 || value.chars().noneMatch(c -> !Character.isLetterOrDigit(c) && !Character.isWhitespace(c))) {

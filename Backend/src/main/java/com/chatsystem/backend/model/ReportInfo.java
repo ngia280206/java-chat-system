@@ -33,6 +33,14 @@ public class ReportInfo {
         return reportedUserId;
     }
 
+    public long getReporterId() {
+        return reporterId;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
     public Map<String, Object> toMap() {
         Map<String, Object> map = new HashMap<>();
         map.put("id", id);
