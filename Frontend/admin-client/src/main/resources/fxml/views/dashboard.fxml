@@ -76,4 +76,5 @@
     </HBox>
     <ListView fx:id="recentActivity" styleClass="directory-list" prefHeight="220" />
   </VBox>
+  <Label fx:id="feedbackLabel" wrapText="true" />
 </VBox>

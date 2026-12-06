@@ -39,4 +39,5 @@
     </HBox>
     <ListView fx:id="memberList" styleClass="directory-list" prefHeight="260" />
   </VBox>
+  <Label fx:id="feedbackLabel" wrapText="true" />
 </VBox>

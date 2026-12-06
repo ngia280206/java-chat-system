@@ -6,7 +6,11 @@ import javafx.beans.property.*; import javafx.scene.*; import javafx.scene.contr
 public final class AdminNavigator {
     private final Stage stage; private final FxmlViewLoader views; private final ReadOnlyObjectWrapper<ViewRequest> current=new ReadOnlyObjectWrapper<>(); private Parent shell; private AdminShellController shellController; private DisposableController contentController; private Long moderationGroupFilter;
     private final AdminApplicationContext context;
-    public AdminNavigator(Stage stage,AdminApplicationContext context){this.context = context; this.stage=Objects.requireNonNull(stage);views=new FxmlViewLoader(Objects.requireNonNull(context),this);}
+    public AdminNavigator(Stage stage,AdminApplicationContext context){this.context = context; this.stage=Objects.requireNonNull(stage);views=new FxmlViewLoader(Objects.requireNonNull(context),this);
+        context.session().authenticatedProperty().addListener((observable, before, authenticated) -> {
+            if (!authenticated) showLogin();
+        });
+    }
     public void start() {
         if (hasAdminSession()) showDashboard();
         else showLogin();
@@ -17,6 +21,8 @@ public final class AdminNavigator {
     }
     public void showDashboard() { navigate(ViewRequest.of(AdminRoute.DASHBOARD)); }
     public void showLogin() {
+        javafx.stage.Window.getWindows().stream().filter(window -> window instanceof Stage dialog && dialog.getOwner() == stage)
+                .toList().forEach(javafx.stage.Window::hide);
         if (contentController != null) contentController.dispose();
         contentController = null;
         shell = null;

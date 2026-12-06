@@ -41,6 +41,7 @@
       <Label fx:id="validationLabel" wrapText="true" styleClass="muted-text" />
       <HBox spacing="10">
         <Button fx:id="dismissButton" text="Dismiss" styleClass="secondary-button" />
+        <Button fx:id="reviewButton" text="Mark reviewed" styleClass="secondary-button" />
         <Button fx:id="warnButton" text="Warn user" styleClass="primary-button" />
         <Button fx:id="suspendButton" text="Suspend" styleClass="danger-button" />
       </HBox>

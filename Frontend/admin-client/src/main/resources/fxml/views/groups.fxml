@@ -42,4 +42,5 @@
     <Label fx:id="emptyLabel" text="No groups match this search." styleClass="muted-text" visible="false" managed="false" />
     <ListView fx:id="groupList" styleClass="directory-list" prefHeight="360" />
   </VBox>
+  <Label fx:id="feedbackLabel" wrapText="true" />
 </VBox>

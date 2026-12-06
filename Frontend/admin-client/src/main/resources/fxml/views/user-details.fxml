@@ -58,4 +58,5 @@
     <Label text="Direct friends" styleClass="section-title" />
     <ListView fx:id="friendsList" styleClass="directory-list" prefHeight="120" />
   </VBox>
+  <Label fx:id="feedbackLabel" wrapText="true" />
 </VBox>

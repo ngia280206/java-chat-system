@@ -51,4 +51,5 @@
       <Button fx:id="nextButton" text="Next" styleClass="small-button" />
     </HBox>
   </VBox>
+  <Label fx:id="feedbackLabel" wrapText="true" />
 </VBox>
