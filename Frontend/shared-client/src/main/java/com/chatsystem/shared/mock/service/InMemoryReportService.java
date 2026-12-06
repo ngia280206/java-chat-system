@@ -40,14 +40,17 @@ public final class InMemoryReportService implements ReportService {
         if (reason == null || reason.isBlank()) {
             return ValidationResult.failure(List.of(ValidationError.field("reason", "Report reason is required")));
         }
-        return ValidationResult.success(store.createMockReport(actor.getId(), reportedUserId, messageId, reason.strip()));
+        SpamReport report = store.createMockReport(actor.getId(), reportedUserId, messageId, reason.strip());
+        String username = store.getUsers().stream().filter(user -> user.getId() == reportedUserId).findFirst().orElseThrow().getUsername();
+        report.synchronize(report.getStatus(), report.getReviewNotes(), "", username);
+        return ValidationResult.success(report);
     }
 
     @Override public List<SpamReport> searchReports(String query, ReportStatus status, ReportSort sort, int page, int pageSize) {
         return MockServiceQueries.reports(reportsView, store.getUsers(), query, status, sort, page, pageSize);
     }
 
-    private void refresh() {
+    @Override public void refresh() {
         UserAccount actor = actor();
         reports.setAll(store.getReports().stream().filter(r -> actor != null && r.getReporterId() == actor.getId())
                 .sorted(Comparator.comparing(SpamReport::getCreatedAt).thenComparingLong(SpamReport::getId).reversed()).toList());

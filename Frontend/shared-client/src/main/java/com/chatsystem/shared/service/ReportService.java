@@ -8,7 +8,9 @@ import java.util.List;
 
 /** Current active account's report history; reporting never changes the target's status. */
 public interface ReportService {
-    enum ReportSort { NEWEST, OLDEST }
+    enum ReportSort { NEWEST, OLDEST, USERNAME }
+    default void refresh() throws java.io.IOException { }
+    default void refreshReport(long reportId) throws java.io.IOException { refresh(); }
     ObservableList<SpamReport> getReports();
     ValidationResult<SpamReport> submitReport(long messageId, long reportedUserId, String reason);
     /** Snapshot of case ID, reported user, reason/notes matches. Null status means all; pages are zero-based. */

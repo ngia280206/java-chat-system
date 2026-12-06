@@ -47,7 +47,19 @@ public interface AdminService {
     List<Long> getFriendIds(long userId);
     List<ActivityEvent> getUserActivity(long userId);
     List<ActivityEvent> getGroupActivity(long groupId);
-    /** Mock-only CRUD operations. Delete marks the account DELETED (soft delete). */
+    default void refresh() throws java.io.IOException { }
+    default void loadUser(long userId) throws java.io.IOException { }
+    default void loadGroup(long groupId) throws java.io.IOException { }
+    default void loadReport(long reportId) throws java.io.IOException { }
+    default void loadLogins() throws java.io.IOException { }
+    List<SpamReport> searchReports(ReportFilter filter);
+    List<UserAccount> findRegistrations(StatsFilter filter);
+    List<FriendRow> findFriendCounts(StatsFilter filter);
+    List<ActivityRow> findActivity(StatsFilter filter);
+    List<MonthRow> findMonths(int year);
+    ValidationResult<UserAccount> createUser(String name, String username, String email,
+                                            String address, LocalDate birthDate, String gender, String initialPassword);
+    /** Delete marks the account DELETED (soft delete). */
     ValidationResult<UserAccount> createUser(String name, String username, String email,
                                             String address, LocalDate birthDate, String gender);
     ValidationResult<UserAccount> updateUser(long userId, String name, String username, String email,

@@ -27,6 +27,12 @@ final class MockServiceQueries {
         String text = normalize(query);
         Comparator<SpamReport> order = Comparator.comparing(SpamReport::getCreatedAt).thenComparingLong(SpamReport::getId);
         if (Objects.requireNonNull(sort) == ReportSort.NEWEST) order = order.reversed();
+        if (sort == ReportSort.USERNAME) {
+            order = Comparator.comparing((SpamReport report) -> users.stream()
+                    .filter(user -> user.getId() == report.getReportedUserId()).findFirst()
+                    .map(UserAccount::getUsername).map(MockServiceQueries::normalize).orElse(""))
+                    .thenComparingLong(SpamReport::getId);
+        }
         return page(reports.stream().filter(r -> status == null || r.getStatus() == status)
                 .filter(r -> Long.toString(r.getId()).contains(text) || normalize(r.getReason()).contains(text)
                         || normalize(r.getReviewNotes()).contains(text) || users.stream().anyMatch(u -> u.getId() == r.getReportedUserId()

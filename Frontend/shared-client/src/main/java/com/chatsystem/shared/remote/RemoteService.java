@@ -23,6 +23,9 @@ public abstract class RemoteService implements AutoCloseable {
     private String activeToken;
     private final ThreadLocal<Scope> pinnedScope = new ThreadLocal<>();
     private volatile boolean closed;
+    private Consumer<String> unauthorized = ignored -> { };
+
+    public void onUnauthorized(Consumer<String> handler) { unauthorized = Objects.requireNonNull(handler); }
 
     protected record Scope(String token, long generation) { }
 
@@ -75,7 +78,12 @@ public abstract class RemoteService implements AutoCloseable {
         if (!current(scope)) throw new IOException("Phiên đăng nhập đã thay đổi.");
         ApiResponse response = client.send(new ApiRequest(UUID.randomUUID().toString(), type, scope.token(), payload));
         if (!current(scope)) throw new IOException("Phiên đăng nhập đã thay đổi.");
-        if (!response.isSuccess()) throw new RemoteException(response.getErrorCode(), response.getMessage());
+        if (!response.isSuccess()) {
+            if ("UNAUTHORIZED".equals(response.getErrorCode())) {
+                apply(scope, () -> unauthorized.accept(scope.token()));
+            }
+            throw new RemoteException(response.getErrorCode(), response.getMessage());
+        }
         return response.getData() == null ? Map.of() : response.getData();
     }
 
