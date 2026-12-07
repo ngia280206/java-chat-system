@@ -9,6 +9,7 @@
       <Label text="User directory" styleClass="page-title" />
       <Label text="Search members and manage account access." styleClass="page-subtitle" />
     </VBox>
+    <Button fx:id="entitiesButton" text="Organizations" styleClass="secondary-button" visible="false" managed="false"/>
     <Button fx:id="addButton" text="+ Add user" styleClass="primary-button" />
     <StackPane fx:id="downloadWrapper">
       <Button fx:id="downloadButton" text="Download CSV" styleClass="secondary-button" />

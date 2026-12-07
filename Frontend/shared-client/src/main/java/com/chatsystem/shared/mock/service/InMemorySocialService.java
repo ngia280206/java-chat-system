@@ -17,7 +17,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
-public final class InMemorySocialService implements SocialService {
+public final class InMemorySocialService implements SocialService, AutoCloseable {
+    private final InvalidationListener refreshListener = ignored -> refresh();
     private final MockDataStore store;
     private final UserSession session;
     private final ObservableList<UserAccount> friends = FXCollections.observableArrayList();
@@ -38,7 +39,7 @@ public final class InMemorySocialService implements SocialService {
         blockedView = FXCollections.unmodifiableObservableList(blocked);
         incomingView = FXCollections.unmodifiableObservableList(incoming);
         outgoingView = FXCollections.unmodifiableObservableList(outgoing);
-        InvalidationListener refresh = ignored -> refresh();
+        InvalidationListener refresh = refreshListener;
         session.currentUserProperty().addListener(refresh);
         store.getUsers().addListener(refresh);
         store.getFriendships().addListener(refresh);
@@ -167,5 +168,13 @@ public final class InMemorySocialService implements SocialService {
     }
     private static <T> ValidationResult<T> failure(String message) {
         return ValidationResult.failure(List.of(ValidationError.global(message)));
+    }
+
+    @Override public void close() {
+        session.currentUserProperty().removeListener(refreshListener);
+        store.getUsers().removeListener(refreshListener);
+        store.getFriendships().removeListener(refreshListener);
+        store.getBlocks().removeListener(refreshListener);
+        store.getFriendRequests().removeListener(refreshListener);
     }
 }

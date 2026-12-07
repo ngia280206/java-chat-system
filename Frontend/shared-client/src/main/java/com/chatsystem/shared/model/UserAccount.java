@@ -9,6 +9,17 @@ import java.util.Objects;
 /** UI domain state. Domain mutations are called by services, never controllers. */
 public final class UserAccount {
     private final long id;
+    private boolean organizational;
+    private final ReadOnlyStringWrapper avatar = new ReadOnlyStringWrapper("");
+    public boolean isOrganizational() { return organizational; }
+    public String getAvatar() { return avatar.get(); }
+    public ReadOnlyStringProperty avatarProperty() { return avatar.getReadOnlyProperty(); }
+    public void setAvatar(String value) { avatar.set(Objects.requireNonNullElse(value, "")); }
+    public static UserAccount organizational(long id, String name, String identifier, String description) {
+        UserAccount account = new UserAccount(id, "", name, identifier, description, UserStatus.ACTIVE, Instant.now());
+        account.organizational = true;
+        return account;
+    }
     private final String systemRole;
     public String getSystemRole() { return systemRole; }
     private final ReadOnlyStringWrapper email = new ReadOnlyStringWrapper(this, "email");

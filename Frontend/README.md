@@ -1,24 +1,27 @@
 # RELAY interactive JavaFX frontends
 
-This Gradle multi-project contains the Java 17 / JavaFX 17.0.2 admin and user applications. Both applications use a fresh in-memory fixture store on every launch; no network, database, durable authentication, persistence, or cryptography is included.
+This Gradle multi-project contains the Java 17 / JavaFX 17.0.2 admin and user applications. Their normal launchers use the existing remote service architecture. A separate development launcher demonstrates Organizational Entities using shared, process-local mock data and independent window sessions.
 
 ## Run
 
-From `Frontend` with JDK 17 selected:
+From the repository root with JDK 17 selected:
 
 ```powershell
 .\gradlew.bat :user-client:run
 .\gradlew.bat :admin-client:run
+.\gradlew.bat :entity-demo:run
 .\gradlew.bat clean test
 ```
 
-User demo credentials:
+Explicit entity-demo fixture credentials (not production credentials):
 
 - Email: `alex.morgan@example.com`
 - Password: `DemoPass123!`
 - Password-reset code: `123456`
 
-The login window is fixed at 1240×780. Successful login opens the fixed 1540×930 user shell. The admin application opens a fixed 1480×920 shell and intentionally has no authentication workflow in this frontend phase.
+The login window is fixed at 1240×780. Successful login opens the fixed 1540×930 user shell. The admin application opens a fixed 1480×920 shell after administrator authentication. The entity demo opens the existing admin/customer/two-responder windows with separate fixture logins.
+
+See [Organizational Entities](docs/ORGANIZATIONAL_ENTITIES.md) for the walkthrough, architectural boundaries, verification results and future backend operations. Entity controls are enabled only by explicit demo contexts; production launchers retain their current behavior.
 
 ## UI design verification
 
@@ -36,7 +39,7 @@ Remove-Item Env:RELAY_CAPTURE
 
 - `shared-client` owns observable domain state, operation-focused service interfaces, deterministic fixtures, and in-memory service implementations.
 - `user-client` and `admin-client` own their FXML, CSS, navigation, controllers, and application contexts.
-- Controllers depend on service interfaces rather than the fixture store. A future backend adapter can implement those interfaces while preserving controller/FXML behavior; thread marshalling and asynchronous error/loading states should be added with that adapter.
+- Controllers depend on service interfaces rather than the fixture store. Existing remote adapters provide backend integration and asynchronous task helpers. Organizational Entities currently have an explicit mock adapter; future backend integration can implement that service boundary while preserving the same screens.
 
 All defined functionality is interactive. Undefined controls remain visible but disabled with a specific tooltip on a hoverable wrapper. Approved missing workflow inputs use only the minimal dialogs documented in [`INTERACTIVE_UI_DEMO.md`](../docs/INTERACTIVE_UI_DEMO.md).
 
@@ -46,8 +49,8 @@ See [V1_IMPLEMENTATION_REPORT.md](V1_IMPLEMENTATION_REPORT.md) for a checklist o
 
 ## Known limitations
 
-- State, remembered email, registrations, password changes, messages, and moderation changes reset when the application restarts.
-- Attachments, calls, public-profile preview, avatar selection, theme switching, help/support, and admin settings are intentionally unavailable because their workflows are not defined.
+- In the explicit mock demo, state, remembered email, registrations, password changes, messages, and moderation changes reset when the launcher exits.
+- Attachments, calls, public-profile preview, personal avatar selection, theme switching, help/support, and admin settings remain unavailable. Organizational entity avatars support local images in the demo.
 - Admin moderation search accepts a numeric case ID such as `501`, not the displayed `WR-501` prefix.
 - If an entity is removed while its detail route is open, some admin detail views show an unavailable state without a dedicated recovery action.
 - OpenJFX can print harmless cache warnings under `C:\.openjfx` on this Windows environment.

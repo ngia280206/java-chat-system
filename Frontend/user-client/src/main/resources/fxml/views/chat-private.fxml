@@ -23,6 +23,9 @@
     <BorderPane styleClass="chat-workspace">
       <top>
         <HBox spacing="12" alignment="CENTER_LEFT" styleClass="chat-header">
+          <StackPane fx:id="entityAvatar" visible="false" managed="false"/>
+          <Button fx:id="transferButton" text="Transfer" onAction="#transfer" styleClass="small-button" visible="false" managed="false"/>
+          <Button fx:id="resolveButton" text="Resolve" onAction="#resolve" styleClass="small-button" visible="false" managed="false"/>
           <VBox spacing="14" HBox.hgrow="ALWAYS">
             <Label fx:id="conversationTitle" styleClass="section-title" />
             <Label fx:id="presenceLabel" styleClass="tiny-muted" />

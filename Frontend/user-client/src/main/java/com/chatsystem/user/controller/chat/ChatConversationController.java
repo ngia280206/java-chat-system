@@ -21,6 +21,41 @@ public abstract class ChatConversationController {
     private final UserSession session;
     private final java.util.function.LongFunction<java.util.Optional<UserAccount>> directory;
     private long conversationId;
+    @FXML private Button transferButton, resolveButton;
+    @FXML private StackPane entityAvatar;
+    private final javafx.beans.InvalidationListener entityUpdates = ignored -> refreshEntityHeader();
+    private void refreshEntityHeader() {
+        if (messageField == null) return;
+        var service = navigator.entities();
+        Conversation conversation = chat.getConversations().stream().filter(c -> c.getId() == conversationId).findFirst().orElse(null);
+        boolean entity = conversation != null && conversation.getEntityId() != 0;
+        if (transferButton != null) {
+            boolean manage = entity && service.canManage(conversation);
+            transferButton.setVisible(manage); transferButton.setManaged(manage);
+            resolveButton.setVisible(manage); resolveButton.setManaged(manage);
+            entityAvatar.setVisible(entity); entityAvatar.setManaged(entity); entityAvatar.getChildren().clear();
+            if (entity && service.find(conversation.getEntityId()) != null) entityAvatar.getChildren().add(
+                    com.chatsystem.shared.ui.AccountAvatar.create(service.find(conversation.getEntityId()).getAccount()));
+        }
+        if (entity) {
+            presenceLabel.textProperty().unbind();
+            presenceLabel.setText((service.isEntityAvailable(conversation.getEntityId()) ? "Available" : "No responders available")
+                    + " · " + conversation.getAssignmentStatus() + " · Assigned: " + service.userName(conversation.getAssignedResponderId())
+                    + (service.canReply(conversation) ? "" : " · Read-only (resolved or disabled)"));
+        }
+        boolean revoked = conversationId != 0 && service.isAvailable() && conversation == null;
+        messageField.setDisable(revoked || entity && !service.canReply(conversation));
+        if (revoked) { messageField.clear(); if (presenceLabel != null) { presenceLabel.textProperty().unbind(); presenceLabel.setText("Conversation is no longer available in this identity"); } }
+    }
+    @FXML private void transfer() {
+        var conversation = chat.getSelectedConversation(); if (conversation == null) return;
+        EntityDialogs.transfer(navigator.entities(), conversationId, conversation.getEntityId(), session.getCurrentUser().getId(),
+                messageField.getScene().getWindow(), navigator.stylesheet(), this::feedback);
+    }
+    @FXML private void resolve() {
+        var result = navigator.entities().resolve(conversationId);
+        feedback(result.isSuccess() ? "Conversation resolved" : result.errors().get(0).message());
+    }
     @FXML private Label conversationTitle, presenceLabel;
     @FXML private ListView<Message> messageList;
     @FXML private ListView<Conversation> conversationList;
@@ -61,14 +96,23 @@ public abstract class ChatConversationController {
     @FXML private void initialize() {
         messageList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         messageList.setCellFactory(ignored -> new MessageBubble(session.getCurrentUser().getId(), this::displayName, this::requestHide,
-                message -> assistant(), id -> directory.apply(id).orElse(null), this::reportMessage));
+                message -> assistant(), id -> directory.apply(id).orElse(null), this::reportMessage,
+                id -> navigator.entities().find(id) == null ? "Organization" : navigator.entities().find(id).getAccount().getDisplayName()));
         messageList.setPlaceholder(new Label("No messages yet"));
         messageList.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, event -> {
             var bar = messageList.lookupAll(".scroll-bar").stream().filter(javafx.scene.control.ScrollBar.class::isInstance)
                     .map(javafx.scene.control.ScrollBar.class::cast).filter(value -> value.getOrientation() == javafx.geometry.Orientation.VERTICAL).findFirst();
             followLatest = event.getDeltaY() < 0 && bar.map(value -> value.getValue() >= value.getMax() - 0.05).orElse(true);
         });
-        DisabledControlSupport.install(attachmentButton, attachmentWrapper,
+        if (navigator.entities().isAvailable()) {
+            attachmentButton.setDisable(false); attachmentButton.setTooltip(new Tooltip("Quick Connect to an organization (personal identity)"));
+            attachmentButton.setOnAction(event -> {
+                if (navigator.entities().scope().getEntityId() != 0) feedback("Switch to personal identity to use Quick Connect");
+                else navigator.quickConnect();
+            });
+            navigator.entities().revisionProperty().addListener(new javafx.beans.WeakInvalidationListener(entityUpdates));
+            chat.getConversations().addListener(new javafx.beans.WeakInvalidationListener(entityUpdates));
+        } else DisabledControlSupport.install(attachmentButton, attachmentWrapper,
                 "Attachments are unavailable in the frontend-only demo.");
         if (detailsButton != null) DisabledControlSupport.install(detailsButton, detailsWrapper,
                 "Private contact details are unavailable because no contact details screen is supplied.");
@@ -107,6 +151,7 @@ public abstract class ChatConversationController {
             Conversation conversation = chat.getSelectedConversation();
             if (conversation == null || conversation.getId() != conversationId) return;
             historyReady = true;
+            refreshEntityHeader();
             assistantButton.setDisable(false);
             conversationTitle.textProperty().unbind();
             conversationTitle.textProperty().bind(chat.directPeer(id).map(UserAccount::displayNameProperty).orElse(conversation.nameProperty()));
@@ -122,6 +167,7 @@ public abstract class ChatConversationController {
             chat.directPeer(id).ifPresent(peer -> presenceLabel.textProperty().bind(
                     javafx.beans.binding.Bindings.when(peer.onlineProperty()).then("Online").otherwise("Offline")));
         }
+        refreshEntityHeader();
     }
 
     public void focusMessage(long messageId) {

@@ -19,6 +19,13 @@ public final class MessageSearchController {
     private com.chatsystem.shared.service.SocialService social;
     private com.chatsystem.shared.session.UserSession session;
     private boolean searchQueued;
+    private final javafx.beans.InvalidationListener accessChanges = ignored -> pruneResults();
+    private boolean accessible(long id) { return chat.getConversations().stream().anyMatch(c -> c.getId() == id); }
+    private void pruneResults() {
+        if (resultList == null) return;
+        if (resultList.getItems().removeIf(message -> !accessible(message.getConversationId())))
+            searchFeedbackLabel.setText("Results removed because conversation access changed.");
+    }
     @FXML private Label searchFeedbackLabel;
     @FXML
     private TextField queryField;
@@ -46,8 +53,10 @@ public final class MessageSearchController {
         resultList.setCellFactory(ignored -> social == null ? new com.chatsystem.user.ui.cell.MessageBubble()
                 : new com.chatsystem.user.ui.cell.MessageBubble(session.getCurrentUser().getId(),
                         id -> social.findUser(id).map(com.chatsystem.shared.model.UserAccount::getDisplayName).orElse("Account #" + id), null, null,
-                        id -> social.findUser(id).orElse(null)));
+                        id -> social.findUser(id).orElse(null), null,
+                        id -> navigator.entities().find(id) == null ? "Organization" : navigator.entities().find(id).getAccount().getDisplayName()));
         resultList.setPlaceholder(new Label("No matching messages"));
+        chat.getConversations().addListener(new javafx.beans.WeakInvalidationListener(accessChanges));
         DisabledControlSupport.install(imagesButton, imagesWrapper, "Image search is unavailable because attachments are not supported in this demo.");
         DisabledControlSupport.install(linksButton, linksWrapper, "Link-specific filtering is unavailable; use message text search.");
         DisabledControlSupport.install(filesButton, filesWrapper, "File search is unavailable because attachments are not supported in this demo.");
@@ -107,7 +116,7 @@ public final class MessageSearchController {
             return results;
         }, results -> {
             if (searchQueued) return;
-            resultList.setItems(FXCollections.observableArrayList(results));
+            resultList.setItems(FXCollections.observableArrayList(results.stream().filter(message -> accessible(message.getConversationId())).toList()));
             searchFeedbackLabel.setText(results.isEmpty() ? "No matching messages" : "");
         });
     }

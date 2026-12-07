@@ -36,6 +36,9 @@ public final class UserNavigator {
         this.stage = Objects.requireNonNull(stage);
         this.context = Objects.requireNonNull(context);
         this.views = new FxmlViewLoader(context, this);
+        context.entities().scope().entityIdProperty().addListener((o, a, b) -> {
+            if (context.session().isAuthenticated() && shell != null) navigate(ViewRequest.of(UserRoute.CHAT_HOME));
+        });
         context.session().authenticatedProperty().addListener((observable, before, authenticated) -> {
             if (!authenticated) {
                 javafx.stage.Window.getWindows().stream().filter(window -> window instanceof Stage dialog && dialog.getOwner() == stage)
@@ -52,6 +55,9 @@ public final class UserNavigator {
         });
     }
 
+    public com.chatsystem.shared.service.EntityService entities() { return context.entities(); }
+    public String stylesheet() { return views.resource("/css/dark.css").toExternalForm(); }
+    public void quickConnect() { com.chatsystem.user.controller.chat.EntityDialogs.quickConnect(context.entities(), this, stage); }
     public void start() {
         navigate(ViewRequest.of(context.session().isAuthenticated() ? UserRoute.CHAT_HOME : UserRoute.LOGIN));
     }

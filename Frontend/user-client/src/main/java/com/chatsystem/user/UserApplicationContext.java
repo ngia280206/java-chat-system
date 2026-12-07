@@ -41,6 +41,17 @@ public final class UserApplicationContext implements AutoCloseable {
     private final ReportService reports;
     private final AdminService admin;
     private final AssistantService assistant;
+    private EntityService entities = EntityService.unavailableService();
+    private String resourcePrefix = "";
+    public EntityService entities() { return entities; }
+    public String resourcePrefix() { return resourcePrefix; }
+    public static UserApplicationContext demo(MockDataStore store) { return demo(store, ""); }
+    public static UserApplicationContext demo(MockDataStore store, String prefix) {
+        AuthService auth = FxMockServices.onFx(AuthService.class, new InMemoryAuthService(store));
+        var context = new UserApplicationContext(store, auth,
+                FxMockServices.onFx(ProfileService.class, new InMemoryProfileService(store, auth.getSession())), true);
+        context.resourcePrefix = prefix; return context;
+    }
 
     public UserApplicationContext() { this(ApiClient.configured()); }
 
@@ -124,6 +135,9 @@ public final class UserApplicationContext implements AutoCloseable {
     }
 
     UserApplicationContext(MockDataStore store, AuthService auth, ProfileService profiles) {
+        this(store, auth, profiles, false);
+    }
+    private UserApplicationContext(MockDataStore store, AuthService auth, ProfileService profiles, boolean entityDemo) {
         client = null;
         devices = null;
         sync = null;
@@ -134,8 +148,9 @@ public final class UserApplicationContext implements AutoCloseable {
         settings = new InMemorySettingsService(store, session);
         social = new InMemorySocialService(store, session);
         groups = new InMemoryGroupService(store, session);
-        chat = new InMemoryChatService(store, session);
-        reports = new InMemoryReportService(store, session);
+        if (entityDemo) entities = new InMemoryEntityService(store, session, new com.chatsystem.shared.session.IdentityScope());
+        chat = entityDemo ? new InMemoryChatService(store, session, entities) : new InMemoryChatService(store, session);
+        reports = entityDemo ? new InMemoryReportService(store, session, entities) : new InMemoryReportService(store, session);
         admin = new InMemoryAdminService(store);
         assistant = new PredefinedAssistantService(chat);
     }
@@ -153,12 +168,20 @@ public final class UserApplicationContext implements AutoCloseable {
     public AssistantService assistant() { return assistant; }
     public ClientSyncService sync() { return sync; }
     @Override public void close() {
+        if (closed) return;
         closed = true;
+        if (entities.isAvailable()) auth.logout();
+        entities.close();
+        if (chat instanceof InMemoryChatService local) local.close();
         dismissDeviceWarning();
         if (devices != null) devices.clear();
         if (sync != null) sync.close();
         if (reports instanceof RemoteReportService remote) { remote.clear(); remote.close(); }
         if (assistant instanceof RemoteAssistantService remote) remote.close();
+        if (groups instanceof InMemoryGroupService local) local.close();
+        if (reports instanceof InMemoryReportService local) local.close();
+        if (admin instanceof InMemoryAdminService local) local.close();
+        if (social instanceof InMemorySocialService local) local.close();
         if (client != null) client.cancelPending();
     }
 }

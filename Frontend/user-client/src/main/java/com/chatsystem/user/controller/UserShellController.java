@@ -19,6 +19,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public final class UserShellController {
+    private record Identity(long id, String name) { @Override public String toString() { return name; } }
+    @FXML private javafx.scene.control.ComboBox<Identity> identityChoice;
+    @FXML private javafx.scene.layout.VBox entityDutyBox;
+    private boolean refreshingIdentity;
+    private final javafx.beans.InvalidationListener entityChanges = ignored -> refreshIdentities();
     private final UserSession session;
     private final UserNavigator navigator;
     private Map<UserRoute, Button> navigationButtons;
@@ -59,6 +64,15 @@ public final class UserShellController {
         // The shell is created for one authenticated identity and discarded at sign out.
         UserAccount user = Objects.requireNonNull(session.getCurrentUser(), "Authenticated shell requires a user");
         currentUserName.textProperty().bind(user.displayNameProperty());
+        identityChoice.setVisible(navigator.entities().isAvailable()); identityChoice.setManaged(navigator.entities().isAvailable());
+        entityDutyBox.setVisible(navigator.entities().isAvailable()); entityDutyBox.setManaged(navigator.entities().isAvailable());
+        if (navigator.entities().isAvailable()) {
+            identityChoice.setOnAction(event -> { if (!refreshingIdentity && identityChoice.getValue() != null) navigator.entities().scope().select(identityChoice.getValue().id()); });
+            navigator.entities().revisionProperty().addListener(new javafx.beans.WeakInvalidationListener(entityChanges));
+            navigator.entities().scope().entityIdProperty().addListener(new javafx.beans.WeakInvalidationListener(entityChanges));
+            refreshIdentities();
+            syncStatus.setText("Frontend demo · Shared mock data");
+        }
         currentUserInitials.textProperty().bind(Bindings.createStringBinding(
                 () -> Stream.of(user.getDisplayName().trim().split("\\s+"))
                         .filter(part -> !part.isEmpty()).limit(2)
@@ -66,6 +80,24 @@ public final class UserShellController {
                         .collect(Collectors.joining()), user.displayNameProperty()));
     }
 
+    private void refreshIdentities() {
+        if (identityChoice == null || !navigator.entities().isAvailable()) return;
+        refreshingIdentity = true;
+        try {
+            var service = navigator.entities();
+            var choices = new java.util.ArrayList<Identity>(); choices.add(new Identity(0, "Personal identity"));
+            entityDutyBox.getChildren().clear();
+            for (var entity : service.getEntities()) if (service.represents(entity.getId())) {
+                choices.add(new Identity(entity.getId(), entity.getAccount().getDisplayName()));
+                var duty = new javafx.scene.control.CheckBox(entity.getAccount().getDisplayName() + " · On duty");
+                duty.setSelected(service.isOnDuty(entity.getId())); duty.setWrapText(true);
+                duty.setOnAction(event -> service.setDuty(entity.getId(), duty.isSelected()));
+                entityDutyBox.getChildren().add(duty);
+            }
+            identityChoice.getItems().setAll(choices);
+            choices.stream().filter(choice -> choice.id() == service.scope().getEntityId()).findFirst().ifPresent(identityChoice::setValue);
+        } finally { refreshingIdentity = false; }
+    }
     public void show(ViewRequest request, Parent content) {
         contentHost.getChildren().setAll(content);
         navigationButtons.forEach((route, button) -> {

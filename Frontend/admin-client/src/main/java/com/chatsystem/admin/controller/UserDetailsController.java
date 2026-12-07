@@ -41,8 +41,8 @@ public final class UserDetailsController {
         });
         backButton.setOnAction(event -> navigator.navigate(ViewRequest.of(AdminRoute.USERS)));
         historyButton.setOnAction(event -> present(id));
-        editButton.setOnAction(event -> service.getUser(id).ifPresent(user -> { AdminAccountDialogs.showEditor(service, user); render(); }));
-        passwordButton.setOnAction(event -> service.getUser(id).ifPresent(user -> AdminAccountDialogs.showPassword(service, user)));
+        editButton.setOnAction(event -> service.getUser(id).ifPresent(user -> { AdminAccountDialogs.showEditor(service, user, navigator.stylesheet()); render(); }));
+        passwordButton.setOnAction(event -> service.getUser(id).ifPresent(user -> AdminAccountDialogs.showPassword(service, user, navigator.stylesheet())));
         deleteButton.setOnAction(event -> confirmDelete());
         restrictButton.setOnAction(event -> confirmRestriction());
     }

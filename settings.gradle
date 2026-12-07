@@ -13,6 +13,9 @@ include 'shared-client'
 project(':user-client').projectDir = file('Frontend/user-client')
 project(':admin-client').projectDir = file('Frontend/admin-client')
 project(':shared-client').projectDir = file('Frontend/shared-client')
+// Explicit development-only launcher; production clients do not depend on this project.
+include 'entity-demo'
+project(':entity-demo').projectDir = file('Frontend/entity-demo')
 
 include 'backend'
 project(':backend').projectDir = file('Backend')

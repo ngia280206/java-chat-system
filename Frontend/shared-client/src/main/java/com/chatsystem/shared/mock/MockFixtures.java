@@ -37,6 +37,16 @@ public final class MockFixtures {
     private MockFixtures() {
     }
 
+    /** Explicit frontend demo only. Production contexts never use this fixture variant. */
+    public static MockDataStore createEntityDemoStore() {
+        MockDataStore store = createStore();
+        store.getUsers().forEach(user -> user.setOnline(false));
+        UserAccount admin = new UserAccount(100, "relay.admin@example.com", "Relay Admin", "relayadmin", "",
+                UserStatus.ACTIVE, REFERENCE_TIME, "ADMIN");
+        store.users.add(admin); store.passwords.put(admin.getId(), DEMO_PASSWORD);
+        store.settings.add(new UserSettings(admin.getId()));
+        return store;
+    }
     public static MockDataStore createStore() {
         MockDataStore store = new MockDataStore();
         seedUsers(store);

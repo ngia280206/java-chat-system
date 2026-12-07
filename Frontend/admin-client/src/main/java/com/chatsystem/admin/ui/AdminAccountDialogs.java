@@ -11,16 +11,19 @@ import java.util.Optional;
 /** Account forms shared by remote and local administrator services. */
 public final class AdminAccountDialogs {
     private AdminAccountDialogs() {}
-    private static void style(Dialog<?> dialog) {
+    private static void style(Dialog<?> dialog, String stylesheet) {
         javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isFocused).findFirst().ifPresent(dialog::initOwner);
         dialog.getDialogPane().getStylesheets().add(
-                AdminAccountDialogs.class.getResource("/css/dark.css").toExternalForm());
+                stylesheet);
         dialog.getDialogPane().setStyle("-fx-background-color: #15212E;");
     }
     public static Optional<UserAccount> showEditor(AdminService service, UserAccount user) {
+        return showEditor(service, user, AdminAccountDialogs.class.getResource("/css/dark.css").toExternalForm());
+    }
+    public static Optional<UserAccount> showEditor(AdminService service, UserAccount user, String stylesheet) {
         boolean creating = user == null;
         Dialog<UserAccount> dialog = new Dialog<>();
-        style(dialog);
+        style(dialog, stylesheet);
         dialog.setTitle(creating ? "Add user" : "Edit user");
         ButtonType save = new ButtonType(creating ? "Add user" : "Save changes", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
@@ -66,7 +69,10 @@ public final class AdminAccountDialogs {
         return dialog.showAndWait();
     }
     public static boolean showPassword(AdminService service, UserAccount user) {
-        Dialog<Boolean> dialog = new Dialog<>(); style(dialog); dialog.setTitle("Update password for @"+user.getUsername());
+        return showPassword(service, user, AdminAccountDialogs.class.getResource("/css/dark.css").toExternalForm());
+    }
+    public static boolean showPassword(AdminService service, UserAccount user, String stylesheet) {
+        Dialog<Boolean> dialog = new Dialog<>(); style(dialog, stylesheet); dialog.setTitle("Update password for @"+user.getUsername());
         ButtonType save = new ButtonType("Update password",ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save,ButtonType.CANCEL);
         PasswordField password = new PasswordField(), repeat = new PasswordField();

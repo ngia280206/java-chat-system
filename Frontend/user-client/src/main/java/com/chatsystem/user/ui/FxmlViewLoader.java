@@ -29,7 +29,7 @@ public final class FxmlViewLoader {
     }
 
     public URL resource(String path) {
-        URL resource = FxmlViewLoader.class.getResource(path);
+        URL resource = FxmlViewLoader.class.getResource(context.resourcePrefix() + path);
         if (resource == null) throw new IllegalArgumentException("Missing classpath resource: " + path);
         return resource;
     }

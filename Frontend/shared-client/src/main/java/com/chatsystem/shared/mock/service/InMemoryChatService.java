@@ -12,7 +12,10 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import java.util.*;
 
-public final class InMemoryChatService implements ChatService {
+public final class InMemoryChatService implements ChatService, AutoCloseable {
+    private final com.chatsystem.shared.service.EntityService entities;
+    private final InvalidationListener refreshListener = ignored -> refresh();
+    private final javafx.beans.value.ChangeListener<UserAccount> sessionListener = (o, a, b) -> { this.selected.set(null); refresh(); };
     private final MockDataStore store;
     private final UserSession session;
     private final ObservableList<Conversation> conversations = FXCollections.observableArrayList();
@@ -23,10 +26,16 @@ public final class InMemoryChatService implements ChatService {
     private final ReadOnlyIntegerWrapper unread = new ReadOnlyIntegerWrapper(this, "unreadCount");
 
     public InMemoryChatService(MockDataStore store, UserSession session) {
+        this(store, session, com.chatsystem.shared.service.EntityService.unavailableService());
+    }
+    public InMemoryChatService(MockDataStore store, UserSession session, com.chatsystem.shared.service.EntityService entities) {
+        this.entities = entities;
         this.store = Objects.requireNonNull(store);
         this.session = Objects.requireNonNull(session);
-        InvalidationListener refresh = ignored -> refresh();
-        session.currentUserProperty().addListener((o, previous, current) -> { selected.set(null); refresh(); });
+        InvalidationListener refresh = refreshListener;
+        session.currentUserProperty().addListener(sessionListener);
+        entities.revisionProperty().addListener(refresh);
+        entities.scope().entityIdProperty().addListener(refresh);
         store.getUsers().addListener(refresh);
         store.getConversations().addListener(refresh);
         store.getMembers().addListener(refresh);
@@ -52,7 +61,7 @@ public final class InMemoryChatService implements ChatService {
     @Override public boolean isUnread(long conversationId) {
         UserAccount actor = actor();
         ConversationMember member = actor == null ? null : membership(conversationId, actor.getId());
-        return member != null && member.getUnreadCount() > 0;
+        return accessibleConversation(conversationId) != null && member != null && member.getUnreadCount() > 0;
     }
 
     @Override public ObservableList<Message> getMessages(long conversationId) {
@@ -73,7 +82,7 @@ public final class InMemoryChatService implements ChatService {
 
     @Override public ValidationResult<Conversation> startConversation(long recipientId) {
         UserAccount actor = actor();
-        if (actor == null || recipientId == actor.getId() || !activeUser(recipientId) || blocked(actor.getId(), recipientId)) {
+        if (entities.scope().getEntityId() != 0 || actor == null || recipientId == actor.getId() || !activeUser(recipientId) || blocked(actor.getId(), recipientId)) {
             return failure("Choose another active, unblocked account");
         }
         Conversation existing = store.getConversations().stream().filter(c -> c.getType() == ConversationType.DIRECT)
@@ -89,13 +98,15 @@ public final class InMemoryChatService implements ChatService {
         if (content == null || content.isBlank()) {
             return ValidationResult.failure(List.of(ValidationError.field("content", "Message text is required")));
         }
+        if (conversation.getEntityId() != 0 && !entities.canReply(conversation)) return failure("This entity conversation is read-only or no longer assigned to you");
         long senderId = actor().getId();
         if (conversation.getType() == ConversationType.DIRECT && store.getMembers().stream()
                 .filter(m -> m.getConversationId() == conversationId && m.getUserId() != senderId)
                 .anyMatch(m -> m.getLeftAt() != null || !activeUser(m.getUserId()) || blocked(senderId, m.getUserId()))) {
             return failure("This direct conversation is unavailable while an account is inactive or blocked");
         }
-        return ValidationResult.success(store.createMockMessage(conversationId, senderId, content.strip()));
+        return ValidationResult.success(store.createMockMessage(conversationId, senderId, content.strip(),
+                conversation.getEntityId() != 0 && entities.scope().getEntityId() == conversation.getEntityId() ? conversation.getEntityId() : 0));
     }
 
     @Override public List<Message> searchMessages(long conversationId, String query) {
@@ -158,7 +169,10 @@ public final class InMemoryChatService implements ChatService {
     private Conversation accessibleConversation(long id) {
         UserAccount actor = actor();
         if (actor == null || membership(id, actor.getId()) == null) return null;
-        return store.getConversations().stream().filter(c -> c.getId() == id).findFirst().orElse(null);
+        Conversation conversation = store.getConversations().stream().filter(c -> c.getId() == id).findFirst().orElse(null);
+        if (conversation == null) return null;
+        if (conversation.getEntityId() != 0) return entities.canAccess(conversation) ? conversation : null;
+        return entities.scope().getEntityId() == 0 ? conversation : null;
     }
 
     private ConversationMember membership(long conversationId, long userId) {
@@ -180,6 +194,18 @@ public final class InMemoryChatService implements ChatService {
         return actor != null && actor.getStatus() == UserStatus.ACTIVE && store.getUsers().contains(actor) ? actor : null;
     }
 
+    @Override public void clearSelection() { selected.set(null); }
+    @Override public void close() {
+        session.currentUserProperty().removeListener(sessionListener);
+        entities.revisionProperty().removeListener(refreshListener);
+        entities.scope().entityIdProperty().removeListener(refreshListener);
+        store.getUsers().removeListener(refreshListener);
+        store.getConversations().removeListener(refreshListener);
+        store.getMembers().removeListener(refreshListener);
+        store.getMessages().removeListener(refreshListener);
+        store.getHiddenMessages().removeListener(refreshListener);
+        selected.set(null); conversations.clear(); messages.values().forEach(List::clear);
+    }
     private static <T> ValidationResult<T> failure(String message) {
         return ValidationResult.failure(List.of(ValidationError.global(message)));
     }

@@ -27,6 +27,7 @@ public final class UsersController implements DisposableController {
     private boolean more, disposed, recentLoginOnly;
     private static final int PAGE_SIZE = 6;
     private record Page(List<UserAccount> users, boolean more) { }
+    @FXML private Button entitiesButton;
     @FXML private TextField searchField;
     @FXML private ListView<UserAccount> userList;
     @FXML private Label emptyLabel, totalMetric, activeMetric, restrictedMetric, feedbackLabel;
@@ -45,12 +46,14 @@ public final class UsersController implements DisposableController {
     }
 
     @FXML private void initialize() {
+        entitiesButton.setVisible(navigator.entitiesAvailable()); entitiesButton.setManaged(navigator.entitiesAvailable());
+        entitiesButton.setOnAction(event -> navigator.showEntities());
         userList.setItems(results);
         userList.setCellFactory(view -> new AdminUserCell(this::open));
         searchField.textProperty().addListener((obs, before, value) -> setQuery(value));
         previousButton.setOnAction(event -> previous());
         nextButton.setOnAction(event -> next());
-        addButton.setOnAction(event -> { AdminAccountDialogs.showEditor(service, null); refresh(); });
+        addButton.setOnAction(event -> { AdminAccountDialogs.showEditor(service, null, navigator.stylesheet()); refresh(); });
         for (var value : AdminService.UserSort.values()) {
             MenuItem item = new MenuItem(label(value));
             item.setOnAction(event -> setSort(value)); sortButton.getItems().add(item);

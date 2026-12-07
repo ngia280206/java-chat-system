@@ -11,16 +11,22 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import java.util.*;
 
-public final class InMemoryReportService implements ReportService {
+public final class InMemoryReportService implements ReportService, AutoCloseable {
+    private final InvalidationListener refreshListener = ignored -> refresh();
+    private final com.chatsystem.shared.service.EntityService entities;
     private final MockDataStore store;
     private final UserSession session;
     private final ObservableList<SpamReport> reports = FXCollections.observableArrayList();
     private final ObservableList<SpamReport> reportsView = FXCollections.unmodifiableObservableList(reports);
 
     public InMemoryReportService(MockDataStore store, UserSession session) {
+        this(store, session, com.chatsystem.shared.service.EntityService.unavailableService());
+    }
+    public InMemoryReportService(MockDataStore store, UserSession session, com.chatsystem.shared.service.EntityService entities) {
+        this.entities = entities;
         this.store = Objects.requireNonNull(store);
         this.session = Objects.requireNonNull(session);
-        InvalidationListener refresh = ignored -> refresh();
+        InvalidationListener refresh = refreshListener;
         session.currentUserProperty().addListener(refresh);
         store.getUsers().addListener(refresh);
         store.getReports().addListener(refresh);
@@ -36,6 +42,11 @@ public final class InMemoryReportService implements ReportService {
                 || store.getUsers().stream().noneMatch(u -> u.getId() == reportedUserId)
                 || !store.isMockMessageVisible(actor.getId(), message)) {
             return ValidationResult.failure(List.of(ValidationError.global("Choose another user's visible message to report")));
+        }
+        if (entities.isAvailable()) {
+            var conversation = store.getConversations().stream().filter(c -> c.getId() == message.getConversationId()).findFirst().orElse(null);
+            if (conversation == null || (conversation.getEntityId() != 0 ? !entities.canAccess(conversation) : entities.scope().getEntityId() != 0))
+                return ValidationResult.failure(List.of(ValidationError.global("Choose a message in the selected identity")));
         }
         if (reason == null || reason.isBlank()) {
             return ValidationResult.failure(List.of(ValidationError.field("reason", "Report reason is required")));
@@ -59,5 +70,11 @@ public final class InMemoryReportService implements ReportService {
     private UserAccount actor() {
         UserAccount actor = session.getCurrentUser();
         return actor != null && actor.getStatus() == UserStatus.ACTIVE && store.getUsers().contains(actor) ? actor : null;
+    }
+
+    @Override public void close() {
+        session.currentUserProperty().removeListener(refreshListener);
+        store.getUsers().removeListener(refreshListener);
+        store.getReports().removeListener(refreshListener);
     }
 }
