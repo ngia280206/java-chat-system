@@ -52,7 +52,7 @@ import java.util.Objects;
     }
 
     final ObservableList<UserAccount> users = FXCollections.observableArrayList(
-            user -> new Observable[]{user.statusProperty(), user.displayNameProperty(), user.usernameProperty()});
+            user -> new Observable[]{user.statusProperty(), user.displayNameProperty(), user.usernameProperty(), user.onlineProperty()});
     final ObservableList<UserSettings> settings = FXCollections.observableArrayList();
     final ObservableList<FriendRequest> friendRequests = FXCollections.observableArrayList(
             request -> new Observable[]{request.statusProperty()});
@@ -88,6 +88,29 @@ import java.util.Objects;
     private final ObservableList<ActivityEvent> activityEventsView = FXCollections.unmodifiableObservableList(activityEvents);
     private final ObservableList<HiddenMessage> hiddenMessagesView = FXCollections.unmodifiableObservableList(hiddenMessages);
 
+    private com.chatsystem.shared.mock.service.MockEntityState entityState;
+    public com.chatsystem.shared.mock.service.MockEntityState entityState() {
+        if (entityState == null) entityState = new com.chatsystem.shared.mock.service.MockEntityState(this);
+        return entityState;
+    }
+    public Conversation createMockEntityConversation(long requesterId, com.chatsystem.shared.model.OrganizationalEntity entity, long order) {
+        long id = conversations.stream().mapToLong(Conversation::getId).max().orElse(0) + 1;
+        Conversation conversation = new Conversation(id, ConversationType.ENTITY, requesterId, Instant.now(),
+                entity.getAccount().getDisplayName(), entity.getAccount().getBio());
+        conversation.initializeEntity(entity.getId(), requesterId, order);
+        members.add(new ConversationMember(id, requesterId, GroupRole.MEMBER, Instant.now()));
+        conversations.add(conversation);
+        return conversation;
+    }
+    public void assignMockResponder(Conversation conversation, long target) {
+        if (target != 0) {
+            ConversationMember member = members.stream().filter(m -> m.getConversationId() == conversation.getId()
+                    && m.getUserId() == target).findFirst().orElse(null);
+            if (member == null) { member = new ConversationMember(conversation.getId(), target, GroupRole.MEMBER, Instant.now()); members.add(member); }
+            else member.setLeftAt(null);
+            member.setUnreadCount(Math.max(1, member.getUnreadCount()));
+        }
+    }
     MockDataStore() {
     }
 
@@ -121,7 +144,8 @@ import java.util.Objects;
         if (users.stream().anyMatch(u -> u.getEmail().equalsIgnoreCase(email))) {
             throw new IllegalArgumentException("Email is already registered");
         }
-        long id = users.stream().mapToLong(UserAccount::getId).max().orElse(0) + 1;
+        long id = Math.max(users.stream().mapToLong(UserAccount::getId).max().orElse(0),
+                entityState == null ? 0 : entityState.getEntityAccounts().stream().mapToLong(UserAccount::getId).max().orElse(0)) + 1;
         String username = "user" + id;
         while (usernameExists(username)) {
             username += "_";
@@ -133,8 +157,10 @@ import java.util.Objects;
         return user;
     }
 
-    private boolean usernameExists(String username) {
-        return users.stream().anyMatch(u -> u.getUsername().equalsIgnoreCase(username));
+    private boolean usernameExists(String username) { return isMockUsernameTaken(username, 0); }
+    public boolean isMockUsernameTaken(String username, long exceptAccountId) {
+        return users.stream().anyMatch(u -> u.getId() != exceptAccountId && u.getUsername().equalsIgnoreCase(username))
+                || entityState != null && entityState.getEntityAccounts().stream().anyMatch(u -> u.getId() != exceptAccountId && u.getUsername().equalsIgnoreCase(username));
     }
 
     /**
@@ -207,11 +233,14 @@ import java.util.Objects;
     }
 
     public Message createMockMessage(long conversationId, long senderId, String content) {
+        return createMockMessage(conversationId, senderId, content, 0);
+    }
+    public Message createMockMessage(long conversationId, long senderId, String content, long onBehalfOfEntityId) {
         Conversation conversation = conversations.stream().filter(c -> c.getId() == conversationId).findFirst().orElseThrow();
         long id = messages.stream().mapToLong(Message::getId).max().orElse(0) + 1;
         long sequence = messages.stream().filter(m -> m.getConversationId() == conversationId)
                 .mapToLong(Message::getSequence).max().orElse(0) + 1;
-        Message message = new Message(id, conversationId, senderId, sequence, content, Instant.now());
+        Message message = new Message(id, conversationId, senderId, sequence, content, Instant.now(), null, true, onBehalfOfEntityId);
         messages.add(message);
         conversation.updatePreview(message.getContent(), message.getSentAt());
         members.stream().filter(m -> m.getConversationId() == conversationId && m.getLeftAt() == null)

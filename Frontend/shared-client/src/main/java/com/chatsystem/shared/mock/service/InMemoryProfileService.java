@@ -35,7 +35,7 @@ public final class InMemoryProfileService implements ProfileService {
         String normalizedUsername = username == null ? "" : username.strip();
         if (!normalizedUsername.matches("[A-Za-z0-9_]+")) {
             errors.add(ValidationError.field("username", "Use letters, numbers, or underscores for the username"));
-        } else if (store.getUsers().stream().anyMatch(u -> u != user && u.getUsername().equalsIgnoreCase(normalizedUsername))) {
+        } else if (store.isMockUsernameTaken(normalizedUsername, user.getId())) {
             errors.add(ValidationError.field("username", "Username is already in use"));
         }
         if (bio == null || bio.length() > 500) {

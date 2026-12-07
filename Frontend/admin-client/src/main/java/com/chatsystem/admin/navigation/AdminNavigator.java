@@ -3,7 +3,7 @@ package com.chatsystem.admin.navigation;
 import com.chatsystem.admin.*; import com.chatsystem.admin.controller.AdminShellController; import com.chatsystem.admin.ui.FxmlViewLoader;
 import com.chatsystem.admin.controller.*;
 import javafx.beans.property.*; import javafx.scene.*; import javafx.scene.control.Label; import javafx.scene.layout.StackPane; import javafx.stage.Stage; import java.util.*;
-public final class AdminNavigator {
+public final class AdminNavigator implements AutoCloseable {
     private final Stage stage; private final FxmlViewLoader views; private final ReadOnlyObjectWrapper<ViewRequest> current=new ReadOnlyObjectWrapper<>(); private Parent shell; private AdminShellController shellController; private DisposableController contentController; private Long moderationGroupFilter;
     private final AdminApplicationContext context;
     public AdminNavigator(Stage stage,AdminApplicationContext context){this.context = context; this.stage=Objects.requireNonNull(stage);views=new FxmlViewLoader(Objects.requireNonNull(context),this);
@@ -11,6 +11,16 @@ public final class AdminNavigator {
             if (!authenticated) showLogin();
         });
     }
+    @Override public void close() {
+        if (contentController != null) contentController.dispose();
+        contentController = null;
+        javafx.stage.Window.getWindows().stream().filter(window -> window instanceof Stage dialog && dialog.getOwner() == stage)
+                .toList().forEach(javafx.stage.Window::hide);
+        shell = null; shellController = null;
+    }
+    public boolean entitiesAvailable() { return context.entities().isAvailable(); }
+    public String stylesheet() { return views.resource("/css/dark.css").toExternalForm(); }
+    public void showEntities() { if (hasAdminSession()) com.chatsystem.admin.ui.EntityManagementDialog.show(context.entities(), stage, stylesheet()); }
     public void start() {
         if (hasAdminSession()) showDashboard();
         else showLogin();

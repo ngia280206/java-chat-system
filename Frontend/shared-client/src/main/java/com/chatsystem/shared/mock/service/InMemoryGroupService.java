@@ -23,7 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-public final class InMemoryGroupService implements GroupService {
+public final class InMemoryGroupService implements GroupService, AutoCloseable {
+    private final InvalidationListener refreshListener = ignored -> refresh();
     private final MockDataStore store;
     private final UserSession session;
     private final ObservableList<Conversation> groups = FXCollections.observableArrayList();
@@ -38,7 +39,7 @@ public final class InMemoryGroupService implements GroupService {
         this.session = Objects.requireNonNull(session);
         groupsView = FXCollections.unmodifiableObservableList(groups);
         invitationsView = FXCollections.unmodifiableObservableList(invitations);
-        InvalidationListener refresh = ignored -> refresh();
+        InvalidationListener refresh = refreshListener;
         session.currentUserProperty().addListener(refresh);
         store.getUsers().addListener(refresh);
         store.getMembers().addListener(refresh);
@@ -231,5 +232,13 @@ public final class InMemoryGroupService implements GroupService {
 
     private static <T> ValidationResult<T> failure(String message) {
         return ValidationResult.failure(List.of(ValidationError.global(message)));
+    }
+
+    @Override public void close() {
+        session.currentUserProperty().removeListener(refreshListener);
+        store.getUsers().removeListener(refreshListener);
+        store.getMembers().removeListener(refreshListener);
+        store.getConversations().removeListener(refreshListener);
+        store.getInvitations().removeListener(refreshListener);
     }
 }

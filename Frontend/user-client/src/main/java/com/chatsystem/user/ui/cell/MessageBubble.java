@@ -12,6 +12,7 @@ import java.util.function.LongFunction;
 
 public final class MessageBubble extends ListCell<Message> {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
+    private final LongFunction<String> entityName;
     private final long currentUserId;
     private final LongFunction<String> displayName;
     private final Consumer<Message> hide;
@@ -34,6 +35,12 @@ public final class MessageBubble extends ListCell<Message> {
     public MessageBubble(long currentUserId, LongFunction<String> displayName,
                          Consumer<Message> hide, Consumer<Message> ask,
                          LongFunction<com.chatsystem.shared.model.UserAccount> users, Consumer<Message> report) {
+        this(currentUserId, displayName, hide, ask, users, report, id -> "Organization #" + id);
+    }
+    public MessageBubble(long currentUserId, LongFunction<String> displayName, Consumer<Message> hide,
+                         Consumer<Message> ask, LongFunction<com.chatsystem.shared.model.UserAccount> users,
+                         Consumer<Message> report, LongFunction<String> entityName) {
+        this.entityName = entityName;
         this.currentUserId = currentUserId;
         this.displayName = displayName;
         this.hide = hide;
@@ -50,7 +57,8 @@ public final class MessageBubble extends ListCell<Message> {
 
         boolean mine = message.getSenderId() == currentUserId;
         Label sender = new Label(mine ? "You" : displayName.apply(message.getSenderId()));
-        if (!mine && users != null) {
+        if (message.getOnBehalfOfEntityId() != 0) sender.setText(displayName.apply(message.getSenderId()) + " · " + entityName.apply(message.getOnBehalfOfEntityId()));
+        if (message.getOnBehalfOfEntityId() == 0 && !mine && users != null) {
             var user = users.apply(message.getSenderId());
             if (user != null) sender.textProperty().bind(user.displayNameProperty());
         }

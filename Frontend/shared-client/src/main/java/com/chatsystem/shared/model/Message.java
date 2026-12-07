@@ -7,6 +7,8 @@ import java.util.Objects;
 /** Immutable text message. Hiding/clearing history belongs to the viewing user's state. */
 public final class Message {
     private final long id;
+    private final long onBehalfOfEntityId;
+    public long getOnBehalfOfEntityId() { return onBehalfOfEntityId; }
     private final long conversationId;
     private final long senderId;
     private final long sequence;
@@ -21,6 +23,12 @@ public final class Message {
 
     public Message(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt,
                    EncryptedPayload payload, boolean readable) {
+        this(id, conversationId, senderId, sequence, content, sentAt, payload, readable, 0);
+    }
+
+    public Message(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt,
+                   EncryptedPayload payload, boolean readable, long onBehalfOfEntityId) {
+        this.onBehalfOfEntityId = onBehalfOfEntityId;
         this.payload = payload;
         this.readable = readable;
         if (sequence <= 0) throw new IllegalArgumentException("Message sequence must be positive");
@@ -36,7 +44,7 @@ public final class Message {
     public boolean isReadable() { return readable; }
 
     public Message decrypted(String text) {
-        return new Message(id, conversationId, senderId, sequence, text, sentAt, payload, true);
+        return new Message(id, conversationId, senderId, sequence, text, sentAt, payload, true, onBehalfOfEntityId);
     }
 
     public long getId() { return id; }

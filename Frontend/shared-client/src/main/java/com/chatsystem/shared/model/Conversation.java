@@ -8,6 +8,23 @@ import java.util.Objects;
 /** UI domain state. Domain mutations are called by services, never controllers. */
 public final class Conversation {
     private final long id;
+    private long entityId, requesterId;
+    private final ReadOnlyLongWrapper assignedResponderId = new ReadOnlyLongWrapper();
+    private final ReadOnlyStringWrapper assignmentStatus = new ReadOnlyStringWrapper("");
+    private long queueOrder;
+    public long getEntityId() { return entityId; }
+    public long getRequesterId() { return requesterId; }
+    public long getAssignedResponderId() { return assignedResponderId.get(); }
+    public ReadOnlyLongProperty assignedResponderIdProperty() { return assignedResponderId.getReadOnlyProperty(); }
+    public String getAssignmentStatus() { return assignmentStatus.get(); }
+    public ReadOnlyStringProperty assignmentStatusProperty() { return assignmentStatus.getReadOnlyProperty(); }
+    public long getQueueOrder() { return queueOrder; }
+    public void initializeEntity(long entityId, long requesterId, long order) {
+        this.entityId = entityId; this.requesterId = requesterId; updateAssignment(0, "QUEUED", order);
+    }
+    public void updateAssignment(long responderId, String status, long order) {
+        assignedResponderId.set(responderId); assignmentStatus.set(status); queueOrder = order;
+    }
     private final ConversationType type;
     private final String encryptionMode;
     private final long createdBy;

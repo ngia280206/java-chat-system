@@ -9,7 +9,17 @@ import com.chatsystem.shared.session.UserSession;
 import com.chatsystem.shared.ui.AccountTasks;
 
 public final class AdminApplicationContext implements AutoCloseable {
-    private final MockDataStore store = MockFixtures.createStore();
+    private final MockDataStore store;
+    private EntityService entities = EntityService.unavailableService();
+    private String resourcePrefix = "";
+    public EntityService entities() { return entities; }
+    public String resourcePrefix() { return resourcePrefix; }
+    public static AdminApplicationContext demo(MockDataStore store) { return demo(store, ""); }
+    public static AdminApplicationContext demo(MockDataStore store, String prefix) {
+        var context = new AdminApplicationContext(FxMockServices.onFx(AuthService.class, new InMemoryAuthService(store)), null, store);
+        context.entities = new InMemoryEntityService(store, context.session, new com.chatsystem.shared.session.IdentityScope());
+        context.resourcePrefix = prefix; return context;
+    }
     private final AuthService auth;
     private final UserSession session;
     private final AdminService admin;
@@ -25,7 +35,9 @@ public final class AdminApplicationContext implements AutoCloseable {
 
     AdminApplicationContext(AuthService auth) { this(auth, null); }
 
-    private AdminApplicationContext(AuthService auth, ApiClient client) {
+    private AdminApplicationContext(AuthService auth, ApiClient client) { this(auth, client, MockFixtures.createStore()); }
+    private AdminApplicationContext(AuthService auth, ApiClient client, MockDataStore store) {
+        this.store = store;
         this.auth = auth;
         this.client = client;
         session = auth.getSession();
@@ -54,8 +66,12 @@ public final class AdminApplicationContext implements AutoCloseable {
     public ReportService reports() { return reports; }
 
     @Override public void close() {
+        entities.close();
         if (admin instanceof RemoteAdminService remote) { remote.clear(); remote.close(); }
         if (reports instanceof RemoteReportService remote) { remote.clear(); remote.close(); }
+        if (groups instanceof InMemoryGroupService local) local.close();
+        if (reports instanceof InMemoryReportService local) local.close();
+        if (admin instanceof InMemoryAdminService local) local.close();
         if (client != null) client.cancelPending();
     }
 }

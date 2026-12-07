@@ -13,8 +13,9 @@ import javafx.collections.ObservableList;
 import java.time.*;
 import java.util.*;
 
-public final class InMemoryAdminService implements AdminService {
+public final class InMemoryAdminService implements AdminService, AutoCloseable {
 
+    private final InvalidationListener refreshListener = ignored -> refresh();
     private final MockDataStore store;
     private final ObservableList<Conversation> groups = FXCollections.observableArrayList();
     private final ObservableList<Conversation> groupsView = FXCollections.unmodifiableObservableList(groups);
@@ -26,7 +27,7 @@ public final class InMemoryAdminService implements AdminService {
 
     public InMemoryAdminService(MockDataStore store) {
         this.store = Objects.requireNonNull(store);
-        InvalidationListener refresh = ignored -> refresh();
+        InvalidationListener refresh = refreshListener;
         store.getUsers().addListener(refresh);
         store.getConversations().addListener(refresh);
         store.getMembers().addListener(refresh);
@@ -185,7 +186,7 @@ public final class InMemoryAdminService implements AdminService {
         }
         if (username == null || !username.matches("[A-Za-z0-9_]{3,32}")) {
             errors.add(ValidationError.field("username", "Username must have 3-32 letters, numbers or underscores")); 
-        }else if (store.getUsers().stream().anyMatch(u -> u.getId() != id && u.getUsername().equalsIgnoreCase(username))) {
+        }else if (store.isMockUsernameTaken(username, id)) {
             errors.add(ValidationError.field("username", "Username already exists"));
         }
         if (email == null || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) {
@@ -479,5 +480,15 @@ public final class InMemoryAdminService implements AdminService {
 
     private static <T> ValidationResult<T> failure(String message) {
         return ValidationResult.failure(List.of(ValidationError.global(message)));
+    }
+
+    @Override public void close() {
+        store.getUsers().removeListener(refreshListener);
+        store.getConversations().removeListener(refreshListener);
+        store.getMembers().removeListener(refreshListener);
+        store.getMessages().removeListener(refreshListener);
+        store.getReports().removeListener(refreshListener);
+        store.getLoginEvents().removeListener(refreshListener);
+        store.getActivityEvents().removeListener(refreshListener);
     }
 }

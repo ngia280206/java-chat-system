@@ -9,6 +9,19 @@ import javafx.util.StringConverter;
 
 public final class NewReportDialogController {
 
+    private final javafx.beans.InvalidationListener accessChanges = ignored -> pruneChoices();
+    private boolean accessible(Message message) {
+        return chat.getConversations().stream().anyMatch(c -> c.getId() == message.getConversationId());
+    }
+    private void pruneChoices() {
+        if (messageChoice == null) return;
+        Message selected = messageChoice.getValue();
+        messageChoice.getItems().removeIf(message -> !accessible(message));
+        if (selected != null && !accessible(selected)) {
+            messageChoice.setValue(null); messageChoice.setDisable(false);
+            feedbackLabel.setText("Conversation access changed. Choose an available message.");
+        }
+    }
     private final ReportService reports;
     private final ChatService chat;
     private com.chatsystem.shared.session.UserSession session;
@@ -29,6 +42,7 @@ public final class NewReportDialogController {
     }
 
     public void present(Message message) {
+        if (!accessible(message)) return;
         if (!messageChoice.getItems().contains(message)) messageChoice.getItems().add(message);
         messageChoice.setValue(message);
         messageChoice.setDisable(true);
@@ -40,6 +54,7 @@ public final class NewReportDialogController {
                 .filter(message -> session == null || session.getCurrentUser() == null
                         || message.getSenderId() != session.getCurrentUser().getId()).toList();
         messageChoice.setItems(FXCollections.observableArrayList(visible));
+        chat.getConversations().addListener(new javafx.beans.WeakInvalidationListener(accessChanges));
         messageChoice.setConverter(new StringConverter<>() {
             public String toString(Message m) {
                 return m == null ? "" : "Message from member " + m.getSenderId() + ": " + m.getContent() + " (" + m.getSentAt() + ")";

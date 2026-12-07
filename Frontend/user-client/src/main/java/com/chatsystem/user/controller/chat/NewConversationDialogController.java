@@ -15,6 +15,8 @@ public final class NewConversationDialogController {
     private final SocialService social;
     @FXML
     private ComboBox<UserAccount> recipientChoice;
+    @FXML private Button quickConnectButton;
+    @FXML private void quickConnect() { recipientChoice.getScene().getWindow().hide(); nav.quickConnect(); }
     @FXML
     private TextField recipientSearchField;
     @FXML
@@ -33,6 +35,9 @@ public final class NewConversationDialogController {
 
     @FXML
     private void initialize() {
+        quickConnectButton.setVisible(nav.entities().isAvailable() && nav.entities().scope().getEntityId() == 0);
+        quickConnectButton.setManaged(quickConnectButton.isVisible());
+        if (quickConnectButton.isManaged()) ((javafx.scene.layout.Region) quickConnectButton.getParent()).setPrefHeight(300);
         var filtered = new javafx.collections.transformation.FilteredList<>(social == null ? directory.getUsers() : social.getDiscoverableUsers());
         recipientChoice.setItems(filtered);
         recipientChoice.setConverter(names());

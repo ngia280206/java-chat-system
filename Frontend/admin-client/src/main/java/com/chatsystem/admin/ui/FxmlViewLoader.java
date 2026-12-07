@@ -7,7 +7,7 @@ public final class FxmlViewLoader {
     public record LoadedView(Parent root,Object controller){}
     private final AdminApplicationContext context; private final AdminNavigator navigator;
     public FxmlViewLoader(AdminApplicationContext context,AdminNavigator navigator){this.context=Objects.requireNonNull(context);this.navigator=Objects.requireNonNull(navigator);}
-    public URL resource(String path){URL url=FxmlViewLoader.class.getResource(path);if(url==null)throw new IllegalArgumentException("Missing classpath resource: "+path);return url;}
+    public URL resource(String path){URL url=FxmlViewLoader.class.getResource(context.resourcePrefix() + path);if(url==null)throw new IllegalArgumentException("Missing classpath resource: "+path);return url;}
     public LoadedView load(String path){FXMLLoader loader=new FXMLLoader(resource(path));loader.setControllerFactory(this::createController);try{return new LoadedView(loader.load(),loader.getController());}catch(IOException e){throw new IllegalStateException("Could not load "+path,e);}}
     public Object createController(Class<?> type){
         if(type==com.chatsystem.admin.controller.auth.AdminLoginController.class)
