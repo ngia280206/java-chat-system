@@ -59,10 +59,13 @@ public class AdminService {
         if (entities != null) entities.onAccountUnavailable(userId);
     }
 
-    public void setLocked(String token, long userId, boolean locked) throws SQLException {
+    public void setLocked(String token, long userId, boolean locked, String reason) throws SQLException {
         UserAccount actor = requireAdmin(token);
         requireTarget(userId);
-        admin.setLocked(actor.getId(), userId, locked);
+        if (locked && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException("Enter a reason before restricting this account.");
+        }
+        admin.setLocked(actor.getId(), userId, locked, locked ? reason.strip() : null);
         if (locked) {
             sessions.invalidateUserSessions(userId);
             if (entities != null) entities.onAccountUnavailable(userId);

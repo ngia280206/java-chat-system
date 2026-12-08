@@ -38,6 +38,7 @@
       <Label fx:id="statusLabel" styleClass="status-pill" />
       <Label text="Moderation note" styleClass="form-label" />
       <TextArea fx:id="notesArea" promptText="Document what you reviewed and why you made this decision." prefRowCount="5" />
+      <Label fx:id="decisionHint" text="Enter a moderation decision before suspending this account." wrapText="true" styleClass="error-text" />
       <Label fx:id="validationLabel" wrapText="true" styleClass="muted-text" />
       <HBox spacing="10">
         <Button fx:id="dismissButton" text="Dismiss" styleClass="secondary-button" />

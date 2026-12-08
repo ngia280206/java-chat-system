@@ -1,5 +1,7 @@
 package com.chatsystem.admin.controller;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.admin.navigation.*;
 import com.chatsystem.shared.model.*;
 import com.chatsystem.shared.model.status.ReportStatus;
@@ -21,7 +23,7 @@ public final class WarningDetailController implements DisposableController {
     private long reportId;
     private SpamReport report;
     private boolean unavailable, disposed;
-    @FXML private Label caseLabel, statusLabel, reportedUserLabel, reporterLabel, reasonLabel, messageLabel, validationLabel;
+    @FXML private Label caseLabel, statusLabel, reportedUserLabel, reporterLabel, reasonLabel, messageLabel, validationLabel, decisionHint;
     @FXML private TextArea notesArea;
     @FXML private Button backButton, reviewButton, dismissButton, warnButton, suspendButton;
 
@@ -35,6 +37,12 @@ public final class WarningDetailController implements DisposableController {
         reviewButton.setOnAction(event -> confirm(Decision.REVIEW));
         dismissButton.setOnAction(event -> confirm(Decision.DISMISS));
         warnButton.setOnAction(event -> confirm(Decision.WARN));
+        var missingNotes = javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> notesArea.getText().isBlank(), notesArea.textProperty());
+        var actionsUnavailable = reviewButton.disableProperty().or(validationLabel.disabledProperty());
+        suspendButton.disableProperty().bind(actionsUnavailable.or(missingNotes));
+        decisionHint.visibleProperty().bind(actionsUnavailable.not().and(missingNotes));
+        decisionHint.managedProperty().bind(decisionHint.visibleProperty());
         suspendButton.setOnAction(event -> confirm(Decision.SUSPEND));
     }
 
@@ -53,7 +61,7 @@ public final class WarningDetailController implements DisposableController {
     public String messageText() {
         if (report == null) return "";
         return service.getMessage(report.getMessageId()).map(message -> message.isReadable() ? message.getContent()
-                : "Encrypted message · sender #" + message.getSenderId() + " · " + message.getSentAt())
+                : "Encrypted message · sender #" + message.getSenderId() + " · " + DisplayDates.utc(message.getSentAt()))
                 .orElse("Reported message is unavailable");
     }
 
@@ -115,7 +123,7 @@ public final class WarningDetailController implements DisposableController {
     }
 
     private void setActionsDisabled(boolean disabled) {
-        reviewButton.setDisable(disabled); dismissButton.setDisable(disabled); warnButton.setDisable(disabled); suspendButton.setDisable(disabled);
+        reviewButton.setDisable(disabled); dismissButton.setDisable(disabled); warnButton.setDisable(disabled);
     }
 
     @Override public void dispose() { disposed = true; service.getReports().removeListener(reportListener); }

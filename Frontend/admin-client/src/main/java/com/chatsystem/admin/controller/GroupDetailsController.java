@@ -1,5 +1,7 @@
 package com.chatsystem.admin.controller;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.admin.navigation.*;
 import com.chatsystem.admin.ui.DisabledControlSupport;
 import com.chatsystem.admin.ui.cell.AdminMemberCell;
@@ -55,7 +57,7 @@ public final class GroupDetailsController implements DisposableController {
         if (nameLabel == null) return;
         nameLabel.setText(group.getName()); descriptionLabel.setText(group.getDescription());
         ownerLabel.setText("Owner · " + service.getUser(group.getCreatedBy()).map(UserAccount::getDisplayName).orElse("Account #" + group.getCreatedBy()));
-        createdLabel.setText("Created " + group.getCreatedAt());
+        createdLabel.setText("Created " + DisplayDates.utc(group.getCreatedAt()));
         activityList.setItems(FXCollections.observableArrayList(service.getGroupActivity(id)));
         feedbackLabel.setText("");
     }

@@ -34,7 +34,9 @@ class AuthServiceTest extends AccountServiceFixture {
         assertSame(account, sessions.requireUser(login.getToken()));
         assertThrows(IllegalArgumentException.class, () -> auth.login(account.getEmail(), "wrong"));
         account = user(account.getPassword_Hash(), SystemRole.USER, UserStatus.LOCKED);
-        assertThrows(IllegalArgumentException.class, () -> auth.login(account.getEmail(), PASSWORD));
+        assertThrows(AuthService.AccountLockedException.class, () -> auth.login(account.getEmail(), PASSWORD));
+        var incorrect = assertThrows(IllegalArgumentException.class, () -> auth.login(account.getEmail(), "wrong"));
+        assertEquals("Invalid email or password.", incorrect.getMessage());
         assertEquals(1, logins);
     }
 

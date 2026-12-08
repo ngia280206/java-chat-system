@@ -66,7 +66,7 @@ public interface AdminService {
                                             String address, LocalDate birthDate, String gender);
     ValidationResult<Void> deleteUser(long userId);
     ValidationResult<Void> setUserPassword(long userId, String newPassword);
-    ValidationResult<Void> lockUser(long userId);
+    ValidationResult<Void> lockUser(long userId, String reason);
     ValidationResult<Void> unlockUser(long userId);
     ValidationResult<Void> reviewReport(long reportId, String notes);
     ValidationResult<Void> dismissReport(long reportId, String notes);

@@ -72,20 +72,20 @@ class InMemoryAdminServiceTest {
         UserAccount user = admin.getUser(2).orElseThrow();
         assertEquals(24, admin.getMetrics().totalUsers());
         assertEquals(22, admin.getMetrics().activeUsers());
-        assertTrue(admin.lockUser(2).isSuccess());
+        assertTrue(admin.lockUser(2, "Test restriction").isSuccess());
         assertSame(user, admin.getUser(2).orElseThrow());
         assertEquals(UserStatus.LOCKED, user.getStatus());
         assertEquals(21, admin.getMetrics().activeUsers());
         assertEquals(3, admin.getMetrics().lockedUsers());
-        assertFalse(admin.lockUser(2).isSuccess());
+        assertFalse(admin.lockUser(2, "Test restriction").isSuccess());
         assertTrue(admin.unlockUser(2).isSuccess());
         assertEquals(22, admin.getMetrics().activeUsers());
         assertFalse(admin.unlockUser(2).isSuccess());
-        assertFalse(admin.lockUser(999).isSuccess());
+        assertFalse(admin.lockUser(999, "Test restriction").isSuccess());
         assertFalse(admin.unlockUser(999).isSuccess());
         user.setStatus(UserStatus.DELETED);
         assertFalse(admin.unlockUser(2).isSuccess());
-        assertFalse(admin.lockUser(2).isSuccess());
+        assertFalse(admin.lockUser(2, "Test restriction").isSuccess());
     }
 
     @Test void userSearchSortAndPaginationHaveStableOrderingAndStatusFilters() {

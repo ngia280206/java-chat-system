@@ -1,4 +1,4 @@
--- Chi doc, chay sau khi cai moi hoac nang cap. Bo schema V2-19 gom 24 bang.
+-- Chi doc, chay sau khi cai moi hoac nang cap. Schema gom 25 bang, ke ca nhat ky khoa tai khoan.
 SELECT count(*) AS total_chat_tables
 FROM information_schema.tables WHERE table_schema='chat' AND table_type='BASE TABLE';
 

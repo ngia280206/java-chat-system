@@ -1,5 +1,7 @@
 package com.chatsystem.admin.controller;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.shared.model.*;
 import com.chatsystem.shared.model.status.ActivityType;
 import com.chatsystem.shared.service.AdminService;
@@ -54,7 +56,20 @@ public final class AnalyticsController {
         result.setCellValueFactory(c -> new ReadOnlyStringWrapper(value.apply(c.getValue())));
         return result;
     }
-    private static <T> TableView<T> table(double height, TableColumn<T,String>... cols) {
+    private static <T> TableColumn<T,Instant> utcColumn(String title, double width, Function<T,Instant> value) {
+        TableColumn<T,Instant> column = new TableColumn<>(title);
+        column.setPrefWidth(width);
+        column.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
+        column.setCellFactory(view -> new TableCell<>() {
+            @Override protected void updateItem(Instant item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : DisplayDates.utc(item));
+            }
+        });
+        return column;
+    }
+    @SafeVarargs
+    private static <T> TableView<T> table(double height, TableColumn<T,?>... cols) {
         TableView<T> t = new TableView<>(); t.setPrefHeight(height); t.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         t.getColumns().addAll(cols); return t;
     }
@@ -69,11 +84,11 @@ public final class AnalyticsController {
     }
 
     private Node registrations() {
-        DatePicker from = new DatePicker(), to = new DatePicker();
+        DatePicker from = DisplayDates.configure(new DatePicker()), to = DisplayDates.configure(new DatePicker());
         TextField name = search("Full name"); ChoiceBox<String> sort = order(); Label feedback = new Label();
         TableView<UserAccount> list = table(580, column("Full name", 200, UserAccount::getDisplayName),
                 column("Username", 180, UserAccount::getUsername), column("Email", 280, UserAccount::getEmail),
-                column("Registered UTC", 210, user -> user.getCreatedAt().toString()));
+                utcColumn("Registered UTC", 210, UserAccount::getCreatedAt));
         Runnable update = () -> {
             try {
                 StatsFilter filter = filter(name, sort, from, to, null, null, null);
@@ -83,7 +98,9 @@ public final class AnalyticsController {
         };
         name.textProperty().addListener((o,a,b) -> update.run()); sort.valueProperty().addListener((o,a,b) -> update.run());
         from.valueProperty().addListener((o,a,b) -> update.run()); to.valueProperty().addListener((o,a,b) -> update.run()); update.run();
-        return panel("Registrations in the selected UTC date range", new HBox(10, from, to, name, sort), new VBox(10, feedback, list));
+        Button refresh = new Button("Refresh");
+        refresh.setOnAction(event -> update.run());
+        return panel("Registrations in the selected UTC date range", new FlowPane(10, 10, from, to, name, sort, refresh), new VBox(10, feedback, list));
     }
 
     private Node friends() {
@@ -93,7 +110,7 @@ public final class AnalyticsController {
                 column("Username", 210, row -> row.user().getUsername()),
                 column("Direct friends", 160, row -> Long.toString(row.direct())),
                 column("Within two steps", 240, row -> Long.toString(row.extended())),
-                column("Registered UTC", 210, row -> row.user().getCreatedAt().toString()));
+                utcColumn("Registered UTC", 210, row -> row.user().getCreatedAt()));
         Runnable update = () -> {
             try {
                 StatsFilter filter = filter(name, sort, null, null, "direct", mode, number);
@@ -107,7 +124,7 @@ public final class AnalyticsController {
     }
 
     private Node activity() {
-        DatePicker from = new DatePicker(), to = new DatePicker();
+        DatePicker from = DisplayDates.configure(new DatePicker()), to = DisplayDates.configure(new DatePicker());
         TextField name = search("Full name"), number = search("Threshold");
         ChoiceBox<String> sort = order(), mode = compare();
         ChoiceBox<String> metric = new ChoiceBox<>(FXCollections.observableArrayList("opens", "people", "groups")); metric.setValue("opens");
@@ -164,12 +181,12 @@ public final class AnalyticsController {
         chart.setPrefHeight(300); chart.setAnimated(false); return chart;
     }
     private Node logins() {
-        DatePicker from = new DatePicker(), to = new DatePicker(); TextField name = search("Username or full name");
+        DatePicker from = DisplayDates.configure(new DatePicker()), to = DisplayDates.configure(new DatePicker()); TextField name = search("Username or full name");
         ChoiceBox<String> sort = new ChoiceBox<>(FXCollections.observableArrayList("Newest first", "Oldest first", "Username A-Z"));
         sort.setValue("Newest first");
         HBox filters = new HBox(10, new Label("From"), from, new Label("To"), to, name, sort);
         TableView<LoginEvent> list = table(580,
-                column("Login time (UTC)", 290, e -> e.loggedInAt().toString()),
+                utcColumn("Login time (UTC)", 290, LoginEvent::loggedInAt),
                 column("Username", 230, e -> service.getUser(e.userId()).map(UserAccount::getUsername).orElse("Unknown")),
                 column("Full name", 290, e -> service.getUser(e.userId()).map(UserAccount::getDisplayName).orElse("Unknown")));
         Label feedback = new Label();
