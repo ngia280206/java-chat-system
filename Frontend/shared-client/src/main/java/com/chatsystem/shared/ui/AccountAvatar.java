@@ -8,7 +8,7 @@ import javafx.scene.layout.StackPane;
 import java.net.URI;
 import java.nio.file.*;
 
-/** Existing avatar shape with a local demo image or initials fallback. */
+/** Existing avatar shape with an image or initials fallback. */
 public final class AccountAvatar {
     private AccountAvatar() { }
     public static Node create(UserAccount account) {
@@ -19,9 +19,18 @@ public final class AccountAvatar {
         initials.getStyleClass().add("avatar-label"); pane.getChildren().add(initials);
         try {
             URI uri = URI.create(account.getAvatar());
-            if ("file".equalsIgnoreCase(uri.getScheme()) && Files.isRegularFile(Path.of(uri))) {
-                Image image = new Image(uri.toString(), 40, 40, true, true);
-                if (!image.isError()) { ImageView view = new ImageView(image); view.setFitWidth(40); view.setFitHeight(40); view.setPreserveRatio(true); pane.getChildren().setAll(view); }
+            boolean web = "https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme());
+            boolean local = "file".equalsIgnoreCase(uri.getScheme()) && Files.isRegularFile(Path.of(uri));
+            if (web || local) {
+                Image image = new Image(uri.toString(), 40, 40, true, true, web);
+                Runnable show = () -> {
+                    if (image.isError() || image.getProgress() < 1) return;
+                    ImageView view = new ImageView(image);
+                    view.setFitWidth(40); view.setFitHeight(40); view.setPreserveRatio(true);
+                    pane.getChildren().setAll(view);
+                };
+                if (web) image.progressProperty().addListener((observable, before, after) -> show.run());
+                show.run();
             }
         } catch (IllegalArgumentException ignored) { /* Empty, missing or invalid avatar uses initials. */ }
         return pane;

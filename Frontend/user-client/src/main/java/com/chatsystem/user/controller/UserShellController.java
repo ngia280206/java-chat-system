@@ -23,6 +23,7 @@ public final class UserShellController {
     @FXML private javafx.scene.control.ComboBox<Identity> identityChoice;
     @FXML private javafx.scene.layout.VBox entityDutyBox;
     private boolean refreshingIdentity;
+    private final Label dutyFeedback = new Label();
     private final javafx.beans.InvalidationListener entityChanges = ignored -> refreshIdentities();
     private final UserSession session;
     private final UserNavigator navigator;
@@ -71,8 +72,14 @@ public final class UserShellController {
             navigator.entities().revisionProperty().addListener(new javafx.beans.WeakInvalidationListener(entityChanges));
             navigator.entities().scope().entityIdProperty().addListener(new javafx.beans.WeakInvalidationListener(entityChanges));
             refreshIdentities();
-            syncStatus.setText("Frontend demo · Shared mock data");
+            if (!(navigator.entities() instanceof com.chatsystem.shared.remote.RemoteEntityService)) {
+                syncStatus.setText("Frontend demo · Shared mock data");
+            }
         }
+        dutyFeedback.getStyleClass().add("tiny-muted");
+        dutyFeedback.setWrapText(true);
+        dutyFeedback.visibleProperty().bind(dutyFeedback.textProperty().isNotEmpty());
+        dutyFeedback.managedProperty().bind(dutyFeedback.visibleProperty());
         currentUserInitials.textProperty().bind(Bindings.createStringBinding(
                 () -> Stream.of(user.getDisplayName().trim().split("\\s+"))
                         .filter(part -> !part.isEmpty()).limit(2)
@@ -91,9 +98,18 @@ public final class UserShellController {
                 choices.add(new Identity(entity.getId(), entity.getAccount().getDisplayName()));
                 var duty = new javafx.scene.control.CheckBox(entity.getAccount().getDisplayName() + " · On duty");
                 duty.setSelected(service.isOnDuty(entity.getId())); duty.setWrapText(true);
-                duty.setOnAction(event -> service.setDuty(entity.getId(), duty.isSelected()));
+                duty.disableProperty().bind(dutyFeedback.disableProperty());
+                duty.setOnAction(event -> {
+                    boolean onDuty = duty.isSelected();
+                    com.chatsystem.user.ui.ServiceTasks.run(service, dutyFeedback, "Updating duty…",
+                            () -> service.setDuty(entity.getId(), onDuty), result -> {
+                                if (!result.isSuccess()) duty.setSelected(service.isOnDuty(entity.getId()));
+                                dutyFeedback.setText(result.isSuccess() ? "" : result.errors().get(0).message());
+                            });
+                });
                 entityDutyBox.getChildren().add(duty);
             }
+            if (service instanceof com.chatsystem.shared.remote.RemoteEntityService) entityDutyBox.getChildren().add(dutyFeedback);
             identityChoice.getItems().setAll(choices);
             choices.stream().filter(choice -> choice.id() == service.scope().getEntityId()).findFirst().ifPresent(identityChoice::setValue);
         } finally { refreshingIdentity = false; }

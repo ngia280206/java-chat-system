@@ -2,7 +2,16 @@
 
 ## Launch and walkthrough
 
-Use JDK 17 and run from the repository root:
+Set up the V2-19 schema and start the backend with the project instructions in the [root README](../../README.md) and [database guide](../../Database/scripts/README.md). Run the regular clients from the repository root in separate terminals.
+
+```powershell
+.\gradlew.bat :admin-client:run
+.\gradlew.bat :user-client:run
+```
+
+Use an Admin account to open **People → Organizations** and add two active users as responders. Open two User Client sessions for the responders and one for the requester. Follow the same duty, Quick Connect, transfer and Resolve workflow below with the accounts in your database. Press **Refresh** in the admin editor to reload the directory and roster.
+
+To preview the same screens using local demo accounts, start the development launcher.
 
 ```powershell
 .\gradlew.bat :entity-demo:run
@@ -22,7 +31,7 @@ Fixture accounts use `DemoPass123!`: `relay.admin@example.com`, `alex.morgan@exa
 
 ## Architecture and behavior
 
-`UserMain`, `AdminMain` and default contexts continue to construct remote services. Production contexts expose an unavailable entity capability; they do not fall back to mock entity behavior. Neither production client depends on the `entity-demo` project.
+`UserMain` and `AdminMain` use `RemoteEntityService` and the authenticated `ENTITY_*` requests. The User Client polls directory and inbox changes with its normal chat sync. Switching identity clears the previous message cache. Transfer removes the former responder's cached thread as soon as the server confirms it.
 
 The demo owns one `MockDataStore`. Named context factories create separate authentication/session, identity scope and service instances over that store. Chat selection, drafts and navigation remain local to each window. Read/hidden-message state is still per personal account, as in Relay. Closing one window removes its listeners and presence registration; another window for that account stays online until its last session closes.
 
@@ -36,9 +45,7 @@ The demo generates separate `/relay-demo/user` and `/relay-demo/admin` resource 
 
 Mock observable mutations run on the FX thread. The demo's account/profile adapter marshals calls from the existing account-task worker helpers back to FX. No real network, encryption, avatar upload, durable event log or server authorization is simulated.
 
-## Required backend integration
-
-Implement an `EntityService` remote adapter and extend existing account/chat payloads and sync events. The backend must supply:
+## Backend integration
 
 - Entity creation, profile/avatar update, enablement and unique identifier validation with admin authorization.
 - Authorized responder membership, per-entity duty and authoritative presence/availability.
@@ -46,9 +53,9 @@ Implement an `EntityService` remote adapter and extend existing account/chat pay
 - Idempotent open-or-return conversation by requester and entity, including resolved conversations, with durable FIFO assignment.
 - Scoped conversation listing, history/search/send, with authenticated personal author and on-behalf-of entity metadata.
 - Atomic transfer and resolve with stale-assignment checks. A valid new message from the requester reopens a resolved conversation, clears the old assignment and queues the same conversation in the same transaction. Preserve conversation and message IDs and sequence numbers.
-- Sync events for membership, availability, assignment, profile changes, messages and resolution.
+- Polling for membership, availability, assignment, profile changes, messages and resolution.
 
-The server must enforce scope and authorization independently of UI controls, derive author identity from authentication and own assignment/concurrency decisions. Entity encryption and historical key access require a separate production design; existing remote encrypted group behavior is unchanged.
+The server derives author identity from the authenticated session and validates the selected entity on each request. Organizational chat uses text messages. Message-specific spam reports for organizational chat require server support for organisational message IDs.
 
 ## Verification
 

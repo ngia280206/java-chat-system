@@ -40,7 +40,7 @@ public final class RemoteSocialService extends RemoteService implements SocialSe
 
     public void refresh() throws IOException {
         long revision = refreshRevision.incrementAndGet();
-        Scope scope = scope();
+        Scope scope = sessionScope();
         Map<String, Object> state = request(scope, "SOCIAL_STATE", Map.of());
         try {
             List<UserAccount> accounts = new ArrayList<>();
@@ -81,7 +81,7 @@ public final class RemoteSocialService extends RemoteService implements SocialSe
 
     @Override public ValidationResult<FriendRequest> sendRequest(long userId) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             FriendRequest result = mapRequest(request(scope, "FRIEND_SEND", Map.of("targetId", userId)));
             refresh();
             return ValidationResult.success(result);
@@ -97,7 +97,7 @@ public final class RemoteSocialService extends RemoteService implements SocialSe
 
     private ValidationResult<Void> change(String type, String field, long id) {
         try {
-            request(scope(), type, Map.of(field, id));
+            request(sessionScope(), type, Map.of(field, id));
             refresh();
             return ValidationResult.success(null);
         } catch (IOException | RuntimeException e) { return failure(e); }

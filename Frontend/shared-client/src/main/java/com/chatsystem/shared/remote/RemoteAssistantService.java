@@ -15,7 +15,7 @@ public final class RemoteAssistantService extends RemoteService implements Assis
 
     @Override public ValidationResult<String> suggest(String mode, String text) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             Object result = request(scope, "ASSIST_DRAFT", Map.of("mode", mode, "text", text)).get("text");
             if (!(result instanceof String reply) || reply.isBlank()) throw new IOException("Empty assistant response");
             return ValidationResult.success(reply);

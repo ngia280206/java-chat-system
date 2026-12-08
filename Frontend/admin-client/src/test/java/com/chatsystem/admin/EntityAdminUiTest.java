@@ -12,7 +12,7 @@ class EntityAdminUiTest extends JavaFxTestSupport {
         try (var context = new AdminApplicationContext(new com.chatsystem.shared.network.ApiClient("localhost", 0))) {
             assertInstanceOf(com.chatsystem.shared.remote.RemoteAuthService.class, context.auth());
             assertInstanceOf(com.chatsystem.shared.remote.RemoteAdminService.class, context.admin());
-            assertFalse(context.entities().isAvailable());
+            assertInstanceOf(com.chatsystem.shared.remote.RemoteEntityService.class, context.entities());
         }
             return null;
         });

@@ -37,7 +37,8 @@ public class EntityThreadRepository {
             JOIN chat.users requester ON requester.user_id = t.requester_id
             """;
     private static final String VISIBLE_THREADS = "SELECT " + THREAD_COLUMNS
-            + ", preview.content, preview.sent_at " + THREADS + ACTOR_SCOPE + """
+            + ", preview.content, preview.sent_at, COALESCE(r.read_through_seq, 0) AS read_through_seq "
+            + THREADS + ACTOR_SCOPE + """
             LEFT JOIN chat.entity_thread_reads r ON r.thread_id = t.thread_id AND r.user_id = actor.user_id
             LEFT JOIN LATERAL (
                 SELECT m.content, m.sent_at FROM chat.entity_messages m
@@ -252,11 +253,13 @@ public class EntityThreadRepository {
     private ConversationInfo mapThread(ResultSet result, boolean hasPreview) throws SQLException {
         String preview = hasPreview ? result.getString("content") : null;
         var sentAt = hasPreview ? result.getTimestamp("sent_at") : null;
-        return new ConversationInfo(result.getLong("thread_id"), result.getTimestamp("created_at").toInstant(),
+        var thread = new ConversationInfo(result.getLong("thread_id"), result.getTimestamp("created_at").toInstant(),
                 result.getString("display_name"), result.getString("description"), preview == null ? "" : preview,
                 sentAt == null ? null : sentAt.toInstant(), result.getLong("entity_id"),
                 result.getLong("requester_id"), result.getString("requester_name"),
                 result.getObject("assigned_responder_id", Long.class), result.getLong("queue_order"),
                 result.getString("status"));
+        if (hasPreview) thread.setReadThroughSequence(result.getLong("read_through_seq"));
+        return thread;
     }
 }

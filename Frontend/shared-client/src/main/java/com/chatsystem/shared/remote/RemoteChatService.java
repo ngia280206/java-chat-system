@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 import com.chatsystem.shared.model.Conversation;
 import com.chatsystem.shared.model.Message;
 import com.chatsystem.shared.model.UserAccount;
+import com.chatsystem.shared.model.status.UserStatus;
 import com.chatsystem.shared.network.ApiClient;
 import com.chatsystem.shared.service.ChatService;
 import com.chatsystem.shared.service.SocialService;
@@ -35,12 +36,15 @@ import javafx.collections.ObservableList;
 public final class RemoteChatService extends RemoteService implements ChatService {
     private final SocialService social;
     private final RemoteDevices devices;
+    private final RemoteEntityService entities;
     private final LongSupplier currentUserId;
     private final ObservableList<Conversation> conversations = FXCollections.observableArrayList(conversation ->
-            new Observable[]{conversation.nameProperty(), conversation.lastMessageAtProperty(), conversation.lastMessagePreviewProperty()});
+            new Observable[]{conversation.nameProperty(), conversation.lastMessageAtProperty(), conversation.lastMessagePreviewProperty(),
+                    conversation.assignedResponderIdProperty(), conversation.assignmentStatusProperty()});
     private final ObservableList<Conversation> conversationView = FXCollections.unmodifiableObservableList(conversations);
     private final Map<Long, Conversation> byId = new ConcurrentHashMap<>();
     private final Map<Long, UserAccount> peers = new ConcurrentHashMap<>();
+    private final Map<Long, UserAccount> requesters = new ConcurrentHashMap<>();
     private final Map<Long, ObservableList<Message>> messages = new ConcurrentHashMap<>();
     private final Map<Long, ObservableList<Message>> messageViews = new ConcurrentHashMap<>();
     private final Map<Long, Long> cursors = new ConcurrentHashMap<>();
@@ -65,11 +69,26 @@ public final class RemoteChatService extends RemoteService implements ChatServic
 
     public RemoteChatService(ApiClient client, Supplier<String> token, SocialService social, Consumer<Runnable> publish,
                              LongSupplier currentUserId, RemoteDevices devices) {
+        this(client, token, social, publish, currentUserId, devices, null);
+    }
+
+    public RemoteChatService(ApiClient client, Supplier<String> token, SocialService social, Consumer<Runnable> publish,
+                             LongSupplier currentUserId, RemoteDevices devices, RemoteEntityService entities) {
         super(client, token, publish);
         this.devices = devices;
+        this.entities = entities;
         this.social = social;
         this.currentUserId = currentUserId;
+        if (entities != null) {
+            entities.scope().entityIdProperty().addListener((obs, before, after) -> {
+                // Reject old in-flight responses and clear messages before the inbox changes.
+                clear();
+            });
+            entities.onConversationChanged(this::entityChanged);
+        }
     }
+
+    private long actingEntityId() { return entities == null ? 0 : entities.actingEntityId(); }
 
     Conversation getConversationById(long id) { return byId.get(id); }
 
@@ -89,27 +108,38 @@ public final class RemoteChatService extends RemoteService implements ChatServic
     }
 
     public void refresh() throws IOException {
-        Scope scope = scope();
+        Scope scope = sessionScope();
         List<Long> ids = refreshConversations(scope);
-        for (long id : ids) fetchNew(scope, id);
+        for (long id : ids) {
+            try { fetchNew(scope, id); }
+            catch (RemoteException denied) {
+                if (!"FORBIDDEN".equals(denied.getCode())) throw denied;
+                forgetConversation(scope, id);
+            }
+        }
     }
 
-    public void refreshConversations() throws IOException { refreshConversations(scope()); }
+    public void refreshConversations() throws IOException { refreshConversations(sessionScope()); }
 
     private List<Long> refreshConversations(Scope scope) throws IOException {
         long revision = metadataRevision.incrementAndGet();
+        long acting = actingEntityId();
         List<Map<?, ?>> data = new ArrayList<>();
-        for (Object value : list(request(scope, "CONVERSATIONS", Map.of()), "conversations")) {
-            Map<?, ?> item = object(value);
-            RemoteData.conversation(item);
-            data.add(item);
+        if (acting == 0) {
+            for (Object value : list(request(scope, "CONVERSATIONS", Map.of()), "conversations")) {
+                data.add(object(value));
+            }
         }
+        if (entities != null) data.addAll(entities.conversations(scope.token(), acting));
+        for (Map<?, ?> item : data) RemoteData.conversation(item);
         apply(scope, () -> {
-            if (revision != metadataRevision.get()) return;
+            if (revision != metadataRevision.get() || actingEntityId() != acting) return;
             Set<Long> retained = new HashSet<>();
             for (Map<?, ?> item : data) retained.add(rememberConversation(item).getId());
             conversations.removeIf(conversation -> !retained.contains(conversation.getId()));
             byId.keySet().removeIf(id -> !retained.contains(id));
+            peers.keySet().retainAll(retained);
+            requesters.keySet().retainAll(retained);
             for (var entry : messages.entrySet()) if (!retained.contains(entry.getKey())) entry.getValue().clear();
             messages.keySet().removeIf(id -> !retained.contains(id));
             messageViews.keySet().removeIf(id -> !retained.contains(id));
@@ -120,16 +150,17 @@ public final class RemoteChatService extends RemoteService implements ChatServic
             updateUnread();
             sortConversations();
         });
-        return data.stream().map(item -> RemoteData.number(item, "id")).toList();
+        return current(scope) && revision == metadataRevision.get()
+                ? data.stream().map(item -> RemoteData.number(item, "id")).toList() : List.of();
     }
 
     // Invoked on the publishing thread, including after GROUP_CREATE.
     Conversation rememberConversation(Map<?, ?> data) {
         Conversation incoming = RemoteData.conversation(data);
         Conversation conversation = byId.putIfAbsent(incoming.getId(), incoming);
+        boolean added = conversation == null;
         if (conversation == null) {
             conversation = incoming;
-            conversations.add(conversation);
         } else {
             if (!Objects.equals(conversation.getName(), incoming.getName())
                     || !Objects.equals(conversation.getDescription(), incoming.getDescription())) {
@@ -150,20 +181,74 @@ public final class RemoteChatService extends RemoteService implements ChatServic
             else if (social instanceof RemoteSocialService remote) peer = remote.rememberUser(peer);
             peers.put(conversation.getId(), peer);
         }
+        if (incoming.getEntityId() != 0) {
+            if (actingEntityId() != 0) {
+                String name = Objects.toString(data.get("requesterDisplayName"), "Account #" + incoming.getRequesterId());
+                var requester = requesters.computeIfAbsent(incoming.getId(), ignored -> new UserAccount(
+                        incoming.getRequesterId(), "", name, "", "", UserStatus.ACTIVE, incoming.getCreatedAt()));
+                requester.updateProfile(name, "", "");
+            }
+            if (conversation.getAssignedResponderId() != incoming.getAssignedResponderId()
+                    || !Objects.equals(conversation.getAssignmentStatus(), incoming.getAssignmentStatus())
+                    || conversation.getQueueOrder() != incoming.getQueueOrder()) {
+                conversation.updateAssignment(incoming.getAssignedResponderId(), incoming.getAssignmentStatus(), incoming.getQueueOrder());
+            }
+            if (data.get("readThroughSequence") instanceof Number read) {
+                readThrough.merge(conversation.getId(), read.longValue(), Math::max);
+            }
+        }
+        if (added) conversations.add(conversation);
         return conversation;
+    }
+
+    private void entityChanged(Map<?, ?> data) {
+        metadataRevision.incrementAndGet();
+        Conversation changed = RemoteData.conversation(data);
+        if (!entities.canAccess(changed)) {
+            removeConversation(changed.getId());
+            return;
+        }
+        Conversation existing = byId.get(changed.getId());
+        if (existing == null) rememberConversation(data);
+        else existing.updateAssignment(changed.getAssignedResponderId(), changed.getAssignmentStatus(), changed.getQueueOrder());
+        sortConversations();
+    }
+
+    private Map<String, Object> chatRequest(Scope scope, long id, String operation, Map<String, Object> fields)
+            throws IOException {
+        Conversation thread = requireConversation(scope, id);
+        boolean entity = thread.getEntityId() != 0;
+        Map<String, Object> payload = new HashMap<>(fields);
+        payload.put(entity ? "threadId" : "conversationId", id);
+        if (entity) payload.putAll(RemoteEntityService.scoped(actingEntityId()));
+        String type = entity ? "ENTITY_" + operation : switch (operation) {
+            case "MESSAGES" -> "MESSAGES";
+            case "HIDE" -> "MESSAGE_HIDE_MANY";
+            default -> "MESSAGE_" + operation;
+        };
+        return request(scope, type, payload);
+    }
+
+    private void markEntityRead(Scope scope, long id, long through) throws IOException {
+        Conversation thread = byId.get(id);
+        if (thread != null && thread.getEntityId() != 0 && through > readThrough.getOrDefault(id, 0L)) {
+            chatRequest(scope, id, "READ", Map.of("throughSequence", through));
+        }
     }
 
     private void fetchNew(Scope scope, long conversationId) throws IOException {
         long after = cursors.getOrDefault(conversationId, 0L);
         boolean more;
         do {
-            Map<String, Object> page = request(scope, "MESSAGES",
-                    Map.of("conversationId", conversationId, "afterSequence", after, "limit", 200));
+            if (!current(scope) || !byId.containsKey(conversationId)) return;
+            Map<String, Object> page = chatRequest(scope, conversationId, "MESSAGES",
+                    Map.of("afterSequence", after, "limit", 200));
             List<Message> next = mapMessages(scope, conversationId, page);
             more = Boolean.TRUE.equals(page.get("more"));
             long last = next.stream().mapToLong(Message::getSequence).max().orElse(after);
             if (more && last <= after) throw new IOException("Backend trả cursor không tiến lên.");
             long cursor = last;
+            if (selectedId == conversationId) markEntityRead(scope, conversationId, cursor);
             apply(scope, () -> {
                 if (!byId.containsKey(conversationId)) return;
                 merge(conversationId, next);
@@ -187,16 +272,20 @@ public final class RemoteChatService extends RemoteService implements ChatServic
     @Override public int getUnreadCount() { return unreadCount.get(); }
     @Override public ReadOnlyIntegerProperty unreadCountProperty() { return unreadCount.getReadOnlyProperty(); }
     @Override public Optional<UserAccount> directPeer(long id) { return Optional.ofNullable(peers.get(id)); }
+    @Override public Optional<UserAccount> entityRequester(long id) { return Optional.ofNullable(requesters.get(id)); }
     @Override public boolean isUnread(long id) { return unread.getOrDefault(id, 0) > 0; }
 
     @Override public ValidationResult<Void> selectConversation(long id) {
         long revision = selectionRevision.incrementAndGet();
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             if (!byId.containsKey(id)) refreshConversations(scope);
             if (!byId.containsKey(id)) throw new IOException("Hội thoại không còn khả dụng.");
             try {
-                reloadHistory(scope, id);
+                var history = reloadHistory(scope, id);
+                if (selectionRevision.get() == revision && !history.isEmpty()) {
+                    markEntityRead(scope, id, history.get(history.size() - 1).getSequence());
+                }
             } catch (RemoteException denied) {
                 if ("FORBIDDEN".equals(denied.getCode())) forgetConversation(scope, id);
                 throw denied;
@@ -205,7 +294,7 @@ public final class RemoteChatService extends RemoteService implements ChatServic
                 if (selectionRevision.get() != revision) return;
                 selectedId = id;
                 selected.set(byId.get(id));
-                readThrough.put(id, cursors.getOrDefault(id, 0L));
+                readThrough.merge(id, cursors.getOrDefault(id, 0L), Math::max);
                 updateUnread();
             });
             return ValidationResult.success(null);
@@ -213,16 +302,21 @@ public final class RemoteChatService extends RemoteService implements ChatServic
     }
 
     private void forgetConversation(Scope scope, long id) {
-        apply(scope, () -> {
-            Conversation conversation = byId.remove(id);
-            if (conversation != null) conversations.remove(conversation);
-            messageList(id).clear();
-            cursors.remove(id);
-            readThrough.remove(id);
-            unread.remove(id);
-            if (selectedId == id) clearSelection();
-            updateUnread();
-        });
+        apply(scope, () -> removeConversation(id));
+    }
+
+    private void removeConversation(long id) {
+        Conversation conversation = byId.remove(id);
+        if (conversation != null) conversations.remove(conversation);
+        peers.remove(id);
+        requesters.remove(id);
+        ObservableList<Message> history = messages.get(id);
+        if (history != null) history.clear();
+        cursors.remove(id);
+        readThrough.remove(id);
+        unread.remove(id);
+        if (selectedId == id) clearSelection();
+        updateUnread();
     }
 
     @Override public void clearSelection() {
@@ -233,7 +327,8 @@ public final class RemoteChatService extends RemoteService implements ChatServic
 
     @Override public ValidationResult<Conversation> startConversation(long recipientId) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
+            if (actingEntityId() != 0) throw new RemoteException("FORBIDDEN", "Switch to your personal identity first.");
             Map<String, Object> data = request(scope, "DIRECT_OPEN", Map.of("targetId", recipientId));
             AtomicReference<Conversation> result = new AtomicReference<>(RemoteData.conversation(data));
             apply(scope, () -> { result.set(rememberConversation(data)); sortConversations(); });
@@ -245,19 +340,25 @@ public final class RemoteChatService extends RemoteService implements ChatServic
         if (content == null || content.isBlank()) return ValidationResult.failure(List.of(
                 com.chatsystem.shared.validation.ValidationError.global("Message content is required.")));
         try {
-            Scope scope = scope();
-            boolean encrypted = requireConversation(scope, id).isEncrypted();
+            Scope scope = sessionScope();
+            Conversation thread = requireConversation(scope, id);
+            boolean encrypted = thread.isEncrypted();
             Map<String, Object> sent = encrypted
                     ? request(scope, "MESSAGE_SEND_ENCRYPTED", devices().encrypt(this, scope, id, content))
-                    : request(scope, "MESSAGE_SEND", Map.of("conversationId", id, "content", content));
+                    : chatRequest(scope, id, "SEND", Map.of("content", content));
             Message result = readMessage(scope, id, sent, new HashSet<>());
             apply(scope, () -> {
+                if (!byId.containsKey(id)) return;
                 merge(id, List.of(result));
                 Conversation conversation = byId.get(id);
                 if (conversation != null && !encrypted) conversation.updatePreview(result.getContent(), result.getSentAt());
                 sortConversations();
                 updateUnread();
             });
+            if (thread.getEntityId() != 0 && !"ASSIGNED".equals(thread.getAssignmentStatus())) {
+                try { refreshConversations(scope); }
+                catch (IOException | RuntimeException ignored) { /* The send succeeded. Polling retries the refresh. */ }
+            }
             // Only polling advances the receive cursor, so an incoming message
             // committed just before this send cannot be skipped.
             return ValidationResult.success(result);
@@ -266,11 +367,11 @@ public final class RemoteChatService extends RemoteService implements ChatServic
 
     @Override public List<Message> searchMessages(long id, String query) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             String needle = query == null ? "" : query.strip().toLowerCase(java.util.Locale.ROOT);
             if (!requireConversation(scope, id).isEncrypted() && !needle.isEmpty()) {
-                var found = mapMessages(scope, id, request(scope, "MESSAGE_SEARCH",
-                        Map.of("conversationId", id, "query", query, "limit", 200)));
+                var found = mapMessages(scope, id, chatRequest(scope, id, "SEARCH",
+                        Map.of("query", query, "limit", 200)));
                 if (found.size() < 200) return found;
             }
             return reloadHistory(scope, id).stream().filter(Message::isReadable)
@@ -283,7 +384,14 @@ public final class RemoteChatService extends RemoteService implements ChatServic
 
     @Override public ValidationResult<Void> hideMessage(long messageId) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
+            var owner = new AtomicReference<Conversation>();
+            apply(scope, () -> messages.forEach((id, history) -> {
+                if (history.stream().anyMatch(message -> message.getId() == messageId)) owner.set(byId.get(id));
+            }));
+            if (owner.get() != null && owner.get().getEntityId() != 0) {
+                return hideMessages(owner.get().getId(), List.of(messageId));
+            }
             request(scope, "MESSAGE_HIDE", Map.of("messageId", messageId));
             apply(scope, () -> {
                 for (var entry : messages.entrySet()) {
@@ -301,9 +409,9 @@ public final class RemoteChatService extends RemoteService implements ChatServic
 
     @Override public ValidationResult<Void> hideMessages(long id, List<Long> ids) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             Set<Long> selected = Set.copyOf(ids);
-            request(scope, "MESSAGE_HIDE_MANY", Map.of("conversationId", id, "messageIds", selected.stream().toList()));
+            chatRequest(scope, id, "HIDE", Map.of("messageIds", selected.stream().toList()));
             apply(scope, () -> {
                 hidden.computeIfAbsent(id, ignored -> new HashSet<>()).addAll(selected);
                 messageList(id).removeIf(message -> selected.contains(message.getId()));
@@ -316,8 +424,8 @@ public final class RemoteChatService extends RemoteService implements ChatServic
 
     @Override public ValidationResult<Void> clearHistory(long id) {
         try {
-            Scope scope = scope();
-            long through = RemoteData.number(request(scope, "MESSAGE_CLEAR", Map.of("conversationId", id)), "clearedThroughSequence");
+            Scope scope = sessionScope();
+            long through = RemoteData.number(chatRequest(scope, id, "CLEAR", Map.of()), "clearedThroughSequence");
             apply(scope, () -> {
                 cleared.merge(id, through, Math::max);
                 messageList(id).removeIf(message -> message.getSequence() <= through);
@@ -332,15 +440,14 @@ public final class RemoteChatService extends RemoteService implements ChatServic
 
     @Override public ValidationResult<Void> loadOlderMessages(long id) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             AtomicReference<Long> first = new AtomicReference<>();
             apply(scope, () -> { if (!getMessages(id).isEmpty()) first.set(getMessages(id).get(0).getSequence()); });
             Long before = first.get();
             Map<String, Object> payload = new HashMap<>();
-            payload.put("conversationId", id);
             payload.put("limit", 200);
             if (before != null) payload.put("beforeSequence", before);
-            List<Message> older = mapMessages(scope, id, request(scope, "MESSAGES", payload));
+            List<Message> older = mapMessages(scope, id, chatRequest(scope, id, "MESSAGES", payload));
             apply(scope, () -> merge(id, older));
             return ValidationResult.success(null);
         } catch (IOException | RuntimeException e) { return failure(e); }
@@ -350,11 +457,11 @@ public final class RemoteChatService extends RemoteService implements ChatServic
     private List<Message> reloadHistory(Scope scope, long id) throws IOException {
         Set<Long> previouslyLoaded = new HashSet<>();
         apply(scope, () -> getMessages(id).forEach(m -> previouslyLoaded.add(m.getId())));
-        Map<String, Object> payload = new HashMap<>(Map.of("conversationId", id, "limit", 200));
+        Map<String, Object> payload = new HashMap<>(Map.of("limit", 200));
         List<Message> all = new ArrayList<>();
         long before = Long.MAX_VALUE;
         while (true) {
-            var page = request(scope, "MESSAGES", payload);
+            var page = chatRequest(scope, id, "MESSAGES", payload);
             List<Message> batch = mapMessages(scope, id, page);
             all.addAll(batch);
             if (!Boolean.TRUE.equals(page.get("more"))) break;
@@ -444,7 +551,7 @@ public final class RemoteChatService extends RemoteService implements ChatServic
         reset(() -> {
             clearSelection();
             messages.values().forEach(List::clear);
-            conversations.clear(); byId.clear(); peers.clear(); messages.clear(); messageViews.clear();
+            conversations.clear(); byId.clear(); peers.clear(); requesters.clear(); messages.clear(); messageViews.clear();
             cursors.clear(); readThrough.clear(); unread.clear(); hidden.clear(); cleared.clear(); unreadCount.set(0);
         });
     }

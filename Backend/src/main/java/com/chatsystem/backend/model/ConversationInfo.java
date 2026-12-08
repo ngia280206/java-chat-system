@@ -20,6 +20,7 @@ public class ConversationInfo {
     private final Long assignedResponderId;
     private final Long queueOrder;
     private final String assignmentStatus;
+    private Long readThroughSequence;
     public ConversationInfo(long id, String type, long createdBy, Instant createdAt, String name,
                             String description, UserInfo peer, String lastMessagePreview, Instant lastMessageAt) {
         this(id, type, createdBy, createdAt, name, description, peer, lastMessagePreview, lastMessageAt, "NONE");
@@ -83,6 +84,9 @@ public class ConversationInfo {
     public String getAssignmentStatus() {
         return assignmentStatus;
     }
+    public void setReadThroughSequence(long sequence) {
+        this.readThroughSequence = sequence;
+    }
     public Map<String, Object> toMap() {
         Map<String, Object> map = new java.util.HashMap<>();
         map.put("id", id);
@@ -102,6 +106,7 @@ public class ConversationInfo {
             map.put("assignedResponderId", assignedResponderId);
             map.put("queueOrder", queueOrder);
             map.put("assignmentStatus", assignmentStatus);
+            if (readThroughSequence != null) map.put("readThroughSequence", readThroughSequence);
         }
         return map;
     }

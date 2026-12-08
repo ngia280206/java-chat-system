@@ -37,7 +37,7 @@ public abstract class RemoteService implements AutoCloseable {
     @FunctionalInterface public interface SessionWork<T> { T run() throws IOException; }
 
     public <T> T withSession(String expectedToken, SessionWork<T> action) throws IOException {
-        Scope captured = scope();
+        Scope captured = sessionScope();
         if (!Objects.equals(captured.token(), expectedToken)) throw new IOException("Phiên đăng nhập đã thay đổi.");
         Scope previous = pinnedScope.get();
         pinnedScope.set(captured);
@@ -53,7 +53,7 @@ public abstract class RemoteService implements AutoCloseable {
         this.publish = Objects.requireNonNull(publish);
     }
 
-    protected synchronized Scope scope() throws IOException {
+    protected synchronized Scope sessionScope() throws IOException {
         if (closed) throw new IOException("Dịch vụ đã đóng.");
         Scope pinned = pinnedScope.get();
         if (pinned != null) {

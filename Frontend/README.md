@@ -21,7 +21,7 @@ Explicit entity-demo fixture credentials (not production credentials):
 
 The login window is fixed at 1240×780. Successful login opens the fixed 1540×930 user shell. The admin application opens a fixed 1480×920 shell after administrator authentication. The entity demo opens the existing admin/customer/two-responder windows with separate fixture logins.
 
-See [Organizational Entities](docs/ORGANIZATIONAL_ENTITIES.md) for the walkthrough, architectural boundaries, verification results and future backend operations. Entity controls are enabled only by explicit demo contexts; production launchers retain their current behavior.
+The User and Admin launchers use the backend for Organizational Entities. Set up the V2-19 database before starting the backend, then open **People → Organizations** as Admin or **Chats → + New → Quick Connect to an organization** as User. See [Organizational Entities](docs/ORGANIZATIONAL_ENTITIES.md) for the walkthrough.
 
 ## UI design verification
 
@@ -39,7 +39,7 @@ Remove-Item Env:RELAY_CAPTURE
 
 - `shared-client` owns observable domain state, operation-focused service interfaces, deterministic fixtures, and in-memory service implementations.
 - `user-client` and `admin-client` own their FXML, CSS, navigation, controllers, and application contexts.
-- Controllers depend on service interfaces rather than the fixture store. Existing remote adapters provide backend integration and asynchronous task helpers. Organizational Entities currently have an explicit mock adapter; future backend integration can implement that service boundary while preserving the same screens.
+- Controllers depend on service interfaces. The regular clients use the remote entity adapter, and the development launcher uses the in-memory adapter.
 
 All defined functionality is interactive. Undefined controls remain visible but disabled with a specific tooltip on a hoverable wrapper. Approved missing workflow inputs use only the minimal dialogs documented in [`INTERACTIVE_UI_DEMO.md`](../docs/INTERACTIVE_UI_DEMO.md).
 
@@ -50,7 +50,7 @@ See [V1_IMPLEMENTATION_REPORT.md](V1_IMPLEMENTATION_REPORT.md) for a checklist o
 ## Known limitations
 
 - In the explicit mock demo, state, remembered email, registrations, password changes, messages, and moderation changes reset when the launcher exits.
-- Attachments, calls, public-profile preview, personal avatar selection, theme switching, help/support, and admin settings remain unavailable. Organizational entity avatars support local images in the demo.
+- Attachments, calls, public-profile preview, personal avatar selection, theme switching, help/support, and admin settings remain unavailable. Organizational entity avatars accept an image URL on the server and a local image in the demo.
 - Admin moderation search accepts a numeric case ID such as `501`, not the displayed `WR-501` prefix.
 - If an entity is removed while its detail route is open, some admin detail views show an unavailable state without a dedicated recovery action.
 - OpenJFX can print harmless cache warnings under `C:\.openjfx` on this Windows environment.
