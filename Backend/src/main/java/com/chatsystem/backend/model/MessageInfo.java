@@ -14,11 +14,23 @@ public class MessageInfo {
     private byte[] ciphertext;
     private byte[] nonce;
     private Integer keyVersion;
+    private final Long onBehalfOfEntityId;
     public MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt) {
         this(id, conversationId, senderId, sequence, content, sentAt, null, null, null);
     }
 
-    public MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt, byte[] ciphertext, byte[] nonce, Integer keyVersion) {
+    public MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt,
+                       byte[] ciphertext, byte[] nonce, Integer keyVersion) {
+        this(id, conversationId, senderId, sequence, content, sentAt, ciphertext, nonce, keyVersion, null);
+    }
+
+    public MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt,
+                       Long onBehalfOfEntityId) {
+        this(id, conversationId, senderId, sequence, content, sentAt, null, null, null, onBehalfOfEntityId);
+    }
+
+    private MessageInfo(long id, long conversationId, long senderId, long sequence, String content, Instant sentAt,
+                        byte[] ciphertext, byte[] nonce, Integer keyVersion, Long onBehalfOfEntityId) {
         this.id = id;
         this.conversationId = conversationId;
         this.senderId = senderId;
@@ -28,6 +40,7 @@ public class MessageInfo {
         this.ciphertext = ciphertext;
         this.nonce = nonce;
         this.keyVersion = keyVersion;
+        this.onBehalfOfEntityId = onBehalfOfEntityId;
     }
     public long getSequence() {
         return sequence;
@@ -48,6 +61,9 @@ public class MessageInfo {
             : java.util.Base64.getEncoder().encodeToString(nonce));
 
         map.put("keyVersion", keyVersion);
+        if (onBehalfOfEntityId != null) {
+            map.put("onBehalfOfEntityId", onBehalfOfEntityId);
+        }
         return map;
     }
 }
