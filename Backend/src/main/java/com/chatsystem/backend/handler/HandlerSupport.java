@@ -187,6 +187,10 @@ final class HandlerSupport {
         if (failure instanceof SQLException sql) {
             String state = sql.getSQLState();
             String message = sql.getMessage() == null ? "" : sql.getMessage().toLowerCase(Locale.ROOT);
+            if ("MESSAGE_SEND".equals(requestType) && "P2104".equals(state)) {
+                return new ApiResponse(requestId, false, null, "RECIPIENT_RESTRICTED",
+                        "This recipient is currently restricted and cannot receive messages.");
+            }
             if ("42501".equals(state)) {
                 return new ApiResponse(requestId, false, null, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
             }

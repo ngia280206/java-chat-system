@@ -1,5 +1,7 @@
 package com.chatsystem.user.controller.account;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.shared.model.status.ProfileVisibility;
 import com.chatsystem.shared.service.ProfileService;
 import com.chatsystem.shared.session.UserSession;
@@ -43,11 +45,12 @@ public final class ProfileController {
         usernameField.setText(u.getUsername());
         bioField.setText(u.getBio());
         addressField.setText(u.getAddress());
+        DisplayDates.configure(birthPicker);
         birthPicker.setValue(u.getDateOfBirth());
         genderChoice.getItems().setAll("Not specified", "Male", "Female", "Other");
         genderChoice.setValue(u.getGender());
         profileEmailLabel.setText(u.getEmail());
-        memberSinceLabel.setText(u.getCreatedAt().toString());
+        memberSinceLabel.setText(DisplayDates.utc(u.getCreatedAt()));
         accountStatusLabel.setText(u.getStatus().toString());
         profileDisplayNameLabel.setText(u.getDisplayName());
         profileUsernameLabel.setText("@" + u.getUsername());

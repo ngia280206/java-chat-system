@@ -1,5 +1,7 @@
 package com.chatsystem.user.controller.report;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.shared.service.ReportService;
 import com.chatsystem.shared.ui.ServiceTasks;
 import com.chatsystem.shared.model.status.ReportStatus;
@@ -25,7 +27,7 @@ public final class ReportDetailController {
             reportStatusLabel.textProperty().bind(report.statusProperty().asString());
             reportTargetLabel.setText("@" + report.getReportedUsername() + " · account #" + report.getReportedUserId() + " · message #" + report.getMessageId());
             reportProgressLabel.setText(report.getStatus() == ReportStatus.PENDING ? "Awaiting moderation" : report.getAction());
-            reportTimelineLabel.setText("Submitted " + report.getCreatedAt()
+            reportTimelineLabel.setText("Submitted " + DisplayDates.utc(report.getCreatedAt())
                     + (report.getStatus() == ReportStatus.PENDING ? "" : "\n" + report.getReviewNotes()));
         });
     }

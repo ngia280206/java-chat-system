@@ -36,8 +36,8 @@ DECLARE
     v_count bigint; v_hash text := '$TEST_ONLY_HASH_NOT_A_VALID_LOGIN_HASH$';
     prefix text := 'test_' || txid_current() || '_';
 BEGIN
-    PERFORM pg_temp.assert_true((SELECT count(*) = 18 FROM information_schema.tables
-        WHERE table_schema = 'chat' AND table_type = 'BASE TABLE'), 'ERD has exactly 18 tables');
+    PERFORM pg_temp.assert_true((SELECT count(*) = 25 FROM information_schema.tables
+        WHERE table_schema = 'chat' AND table_type = 'BASE TABLE'), 'Installed schema has 25 tables');
     INSERT INTO chat.users(username,email,password_hash,full_name) VALUES(prefix||'a',prefix||'a@example.com',v_hash,'An') RETURNING user_id INTO a;
     INSERT INTO chat.users(username,email,password_hash,full_name) VALUES(prefix||'b',prefix||'b@example.com',v_hash,'Binh') RETURNING user_id INTO b;
     INSERT INTO chat.users(username,email,password_hash,full_name) VALUES(prefix||'c',prefix||'c@example.com',v_hash,'Chi') RETURNING user_id INTO c;
@@ -113,7 +113,10 @@ BEGIN
     PERFORM chat.block_user(d,a);
     PERFORM pg_temp.assert_true((SELECT status='CANCELLED' FROM chat.friend_requests WHERE request_id=req_id),'Block cancels pending request');
     PERFORM chat.unblock_user(d,a);
-    PERFORM chat.set_account_locked(admin_id,b,true);
+    PERFORM pg_temp.expect_error(format('SELECT chat.set_account_locked(%s,%s,true)',admin_id,b),ARRAY['23514'],'Direct restriction requires a reason');
+    PERFORM chat.set_account_locked(admin_id,b,true,'Test restriction');
+    PERFORM pg_temp.assert_true(EXISTS(SELECT 1 FROM chat.account_restrictions ar JOIN chat.users actor ON actor.user_id=ar.admin_id WHERE actor.username=prefix||'admin' AND ar.user_id=b AND reason='Test restriction'),'Direct restriction records its reason and actor');
+    PERFORM pg_temp.expect_error(format('SELECT chat.send_text_message(%s,%s,''locked recipient'')',a,direct_id),ARRAY['P2104'],'Locked recipient has a dedicated outcome');
     PERFORM pg_temp.expect_error(format('SELECT chat.send_text_message(%s,%s,''locked'')',b,direct_id),ARRAY['23514'],'Locked sender cannot send');
     PERFORM chat.set_account_locked(admin_id,b,false);
 

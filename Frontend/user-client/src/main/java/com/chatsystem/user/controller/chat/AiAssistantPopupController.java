@@ -34,7 +34,10 @@ public final class AiAssistantPopupController {
         ServiceTasks.run(assistant, feedbackLabel, "Generating draft…", () -> assistant.suggest(selectedMode, draft), result -> {
             if (captured != revision) { feedbackLabel.setText("The draft changed. Generate again to use the latest text."); return; }
             if (!result.isSuccess()) { feedbackLabel.setText(result.errors().get(0).message()); return; }
-            responseLabel.setText(result.value().orElseThrow()); feedbackLabel.setText(""); applyDraftButton.setDisable(apply == null);
+            String singleLine = result.value().orElseThrow().strip().replaceAll("\\h*\\R[\\h\\v]*", " ");
+            responseLabel.setText(singleLine);
+            feedbackLabel.setText("");
+            applyDraftButton.setDisable(apply == null);
         });
     }
 

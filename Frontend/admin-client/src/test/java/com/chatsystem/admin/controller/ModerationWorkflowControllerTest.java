@@ -65,8 +65,14 @@ class ModerationWorkflowControllerTest extends JavaFxTestSupport {
     @Test void loadedDetailReactsToExternalResolutionAndDisplaysRecordedDecision() throws Exception {
         onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var stage=new Stage(); try { var navigator=new AdminNavigator(stage,context); var loaded=new FxmlViewLoader(context,navigator).load("/fxml/views/warning-detail.fxml"); var controller=(WarningDetailController)loaded.controller(); controller.present(501);
             var status=(Label)loaded.root().lookup("#statusLabel"); var notes=(TextArea)loaded.root().lookup("#notesArea"); var warn=(Button)loaded.root().lookup("#warnButton");
+            var suspend = (Button) loaded.root().lookup("#suspendButton");
+            var hint = (Label) loaded.root().lookup("#decisionHint");
+            assertTrue(suspend.isDisabled()); assertTrue(hint.isVisible());
+            notes.setText("  "); assertTrue(suspend.isDisabled());
+            notes.setText("Decision"); assertFalse(suspend.isDisabled()); assertFalse(hint.isVisible());
             assertEquals("PENDING",status.getText()); assertTrue(context.admin().warnUser(501,"external decision").isSuccess());
             assertEquals("REVIEWED",status.getText()); assertEquals("Warning: external decision",notes.getText()); assertFalse(notes.isEditable()); assertTrue(warn.isDisabled());
+            assertTrue(suspend.isDisabled()); assertFalse(hint.isVisible());
             controller.present(999); assertTrue(controller.isUnavailable()); assertEquals("Unavailable",status.getText());
         } finally { stage.close(); } return null; });
     }

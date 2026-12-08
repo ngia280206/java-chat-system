@@ -30,7 +30,7 @@ DECLARE
     v_token bytea:=decode(repeat('ab',32),'hex'); v_wrong bytea:=decode(repeat('cd',32),'hex');
     pfx text:='supplement_'||txid_current()||'_';
 BEGIN
-    PERFORM pg_temp.ok((SELECT count(*)=18 FROM information_schema.tables WHERE table_schema='chat' AND table_type='BASE TABLE'),'18 tables after migration');
+    PERFORM pg_temp.ok((SELECT count(*)=25 FROM information_schema.tables WHERE table_schema='chat' AND table_type='BASE TABLE'),'25 tables after migration');
     PERFORM pg_temp.ok(NOT EXISTS(SELECT 1 FROM chat.users u LEFT JOIN chat.user_settings s USING(user_id) WHERE s.user_id IS NULL),'Settings backfilled for existing users');
     INSERT INTO chat.users(username,email,password_hash,full_name) VALUES(pfx||'a',pfx||'a@example.com',v_hash,'An') RETURNING user_id INTO a;
     INSERT INTO chat.users(username,email,password_hash,full_name) VALUES(pfx||'b',pfx||'b@example.com',v_hash,'Binh') RETURNING user_id INTO b;

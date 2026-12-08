@@ -1,5 +1,7 @@
 package com.chatsystem.admin.ui.cell;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.shared.model.ActivityEvent;
 import javafx.scene.control.ListCell;
 
@@ -8,6 +10,6 @@ public final class ActivityEventCell extends ListCell<ActivityEvent> {
         super.updateItem(event,empty);setText(null);
         setGraphic(empty||event==null?null:RowLayout.identity(
                 event.type().name().toLowerCase().replace('_',' '),
-                event.occurredAt().toString().replace('T',' ').replace("Z",""),260));
+                DisplayDates.utc(event.occurredAt()),260));
     }
 }
