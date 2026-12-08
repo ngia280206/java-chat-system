@@ -49,7 +49,7 @@ public abstract class ChatConversationController {
     }
     @FXML private void transfer() {
         var conversation = chat.getSelectedConversation(); if (conversation == null) return;
-        EntityDialogs.transfer(navigator.entities(), conversationId, conversation.getEntityId(), session.getCurrentUser().getId(),
+        EntityDialogs.transfer(navigator.entities(), conversation, session.getCurrentUser().getId(),
                 messageField.getScene().getWindow(), navigator.stylesheet(), this::feedback);
     }
     @FXML private void resolve() {

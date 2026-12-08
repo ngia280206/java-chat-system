@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay Pop · Tin nhắn</title>
+<style>
+:root {
+  color-scheme: light;
+  --canvas:#f1f2f4; --panel:#fff; --soft:#f1f3f5; --hover:#e8ebef; --selected:#e9eff7;
+  --text:#202329; --muted:#59616c; --line:#e1e4e8; --accent:#3064aa; --sent:#3568ad;
+  --online:#468561; --shadow:#212733;
+  font:15px/1.45 "Segoe UI",Arial,sans-serif; color:var(--text); background:var(--canvas);
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --canvas:#191a1c; --panel:#222325; --soft:#34363a; --hover:#393c41; --selected:#2a3647;
+  --text:#f1f2f4; --muted:#b5bbc4; --line:#35373a; --accent:#98bdff; --sent:#315fab; --online:#80be98; --shadow:#111317;
+}
+*{box-sizing:border-box} body,h1,h2,h3,p{margin:0}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:transparent}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+small,.by,.date,.empty{color:var(--muted)}svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app{height:100dvh;padding:10px 12px 10px 4px;display:grid;gap:9px;grid-template-columns:52px clamp(245px,22vw,360px) minmax(0,1fr)}
+@media(min-width:1100px){.app.show-info{grid-template-columns:52px clamp(245px,22vw,360px) minmax(0,1fr) clamp(225px,20vw,320px)}}
+.side,.chat,.details{min-width:0;min-height:0;background:var(--panel);border-radius:13px}
+.rail,.side,.chat{display:flex;flex-direction:column}.rail{align-items:center;gap:9px;padding:7px 0}.brand{width:35px;height:35px;display:grid;place-items:center;margin-bottom:14px;border-radius:11px;background:var(--text);color:var(--panel);font:italic 900 22px/1 Arial}
+.icon,.pop,.avatar,.search,.entry,.heading,.chathead,.who,.tabs,.msgline,.file,.dialogtop,.thread{display:flex;align-items:center;gap:9px}
+.icon,.pop,.avatar{justify-content:center}.icon{width:38px;height:38px;border-radius:50%}.rail .icon{border-radius:12px}
+.icon:hover,.pop:hover,.thread:hover,.contact:hover,summary:hover{background:var(--hover)}
+.rail .icon[aria-pressed=true],#info[aria-expanded=true]{background:var(--selected);color:var(--accent)}
+#theme{margin-top:auto}.pop{background:var(--soft);width:35px;height:35px;border-radius:50%;padding:0}
+.new,.send{border:1px solid var(--shadow);box-shadow:1.5px 2px 0 var(--shadow)}.new:active,.send:active{transform:translate(1px,2px);box-shadow:none}
+.avatar{width:43px;height:43px;flex:none;display:inline-grid;place-items:center;border-radius:50%;font-weight:750;font-size:16px;background:var(--tint);color:var(--glyph,#28332f)}
+.graphite{--tint:#43574f;--glyph:#fff}.stone{--tint:#d7e7dc}.mist{--tint:#ece2d6}.silver{--tint:#dbe2e9}.ash{--tint:#c5d0d2}.chalk{--tint:#ded9d4}
+.sidehead{padding:18px 15px 12px}.heading,.chathead,.file,.dialogtop{justify-content:space-between}.heading h1{font-size:24px;letter-spacing:-.8px}
+.search,.entry{background:var(--soft);border-radius:999px}.search{padding:8px 12px;margin-top:14px}.search svg{width:16px;height:16px;color:var(--muted)}
+.search input,.entry input{min-width:0;width:100%;border:0;outline:none;background:transparent}.search input::placeholder,.entry input::placeholder{color:var(--muted)}
+.search:focus-within,.entry:focus-within{outline:2px solid var(--accent)}
+.tabs{gap:4px;margin-top:10px}.tabs button{border-radius:20px;padding:4px 9px;font-size:12px;font-weight:600;color:var(--muted)}
+.tabs button[aria-pressed=true]{color:var(--accent);background:var(--selected)}.tabs:empty{display:none}
+.list{overflow:auto;padding:0 7px 12px}.thread{text-align:left;width:100%;padding:10px 9px;border-radius:10px;gap:11px}.thread.selected{background:var(--selected)}
+.summary{flex:1;min-width:0}.threadtop,.threadbottom{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.threadtop b,.threadbottom span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.threadtop b{font-size:14px}.threadtop small{font-size:10px}
+.threadbottom{margin-top:3px;color:var(--muted);font-size:12px}.unread{min-width:17px;text-align:center;padding:1px 4px;border-radius:12px;background:var(--sent);color:white;font-size:10px}
+.chathead{padding:12px 16px;border-bottom:1px solid var(--line)}.who h2{font-size:16px}.who small{font-size:12px}.who .avatar{width:36px;height:36px}
+.statusdot{display:inline-block;width:7px;height:7px;background:var(--online);border-radius:50%;margin-right:5px}
+.history{flex:1;min-height:0;overflow:auto;padding:18px clamp(10px,1.6vw,24px)}.date{text-align:center;font-size:11px;margin-bottom:18px}
+.msgline{align-items:flex-end;margin:10px 0;gap:7px}.msgline .avatar{width:27px;height:27px;font-size:12px}.msg{min-width:0;max-width:84%}.by{font-size:11px;margin:0 8px 3px}
+.bubble{padding:8px 13px;border-radius:19px;background:var(--soft);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mine{justify-content:flex-end}.mine .by{text-align:right}.mine .bubble{background:var(--sent);color:white}
+.artcard{display:block;width:100%;padding:0;text-align:left;background:var(--soft);border-radius:13px;overflow:hidden}.file{padding:7px 12px;font-size:12px}.file small{font-size:10px}
+.poster{width:100%;aspect-ratio:2.85;position:relative;isolation:isolate;overflow:hidden;color:#28322f;background-color:#e7eee9;background-image:linear-gradient(#cad9cf 1px,transparent 1px),linear-gradient(90deg,#cad9cf 1px,transparent 1px);background-size:22px 22px}
+.poster strong{position:absolute;left:6%;top:13%;font:italic 950 clamp(25px,2.7vw,39px)/.84 "Arial Black",Arial,sans-serif;letter-spacing:-.085em;transform:rotate(-5deg)}.poster strong span{display:block;color:white;-webkit-text-stroke:1.3px #28322f;text-shadow:2px 2px #28322f}
+.flower{position:absolute;right:15%;top:4%;font:100px/.93 Georgia,serif;color:#fafafa;-webkit-text-stroke:2px #28322f;transform:rotate(16deg)}
+.smile{position:absolute;right:4%;bottom:10%;width:46px;height:46px;display:grid;place-items:center;border:2px solid #28322f;border-radius:50%;background:#cedfd3;box-shadow:2px 2px #28322f;transform:rotate(-16deg)}.smile svg{width:30px;height:30px}
+.compose{position:relative;padding:10px 14px 14px}.entry{padding:4px 6px}.entry .icon{flex:none;color:var(--accent);width:33px;height:33px}
+.send{background:var(--sent);color:white;border-radius:18px;padding:4px 12px;margin:0 2px;width:auto;height:32px;font-size:13px;font-weight:650}.send:hover{background:var(--sent);filter:brightness(1.1)}.send svg{width:14px}
+.emojis{position:absolute;bottom:100%;left:18px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:6px}.emojis button{font-size:19px}
+.details{display:none;overflow:auto;padding:24px 14px}.app.show-info>.details{display:block}.profilecard{text-align:center;padding-bottom:20px}
+.profilecard .avatar{width:68px;height:68px;font-size:26px}.profilecard .avatar svg{width:34px;height:34px}.profilecard h3{margin:9px 0 2px;font-size:17px}.profilecard small{font-size:12px}
+details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;padding:9px 3px;font-size:13px;font-weight:650}details p,details button{font-size:13px;margin:3px 3px 9px}details button{color:var(--accent);text-decoration:underline}
+dialog{width:min(420px,90vw);padding:18px;border:1px solid var(--line);border-radius:15px;background:var(--panel);color:var(--text)}dialog::backdrop{background:#12151b77}.dialogtop{margin-bottom:12px}.dialogtop h2{font-size:18px}.dialogbody{display:grid;gap:6px}.dialogbody .poster{border-radius:10px}.contact{padding:7px;border-radius:8px;text-align:left}.empty{padding:12px;font-size:13px}
+[hidden],.back{display:none!important}
+@media(max-width:1099px){.app.show-info>.details{display:none}}
+@media(max-width:700px){.app{grid-template-columns:42px minmax(0,1fr);gap:3px;padding:4px}.app.mobile-chat .side,.app:not(.mobile-chat) .chat{display:none}.back{display:inline-flex!important}.chathead{padding:9px;gap:5px}.chathead .who{margin-right:auto}.history{padding:12px 8px}.poster strong{font-size:26px}.msg{max-width:88%}}
+
+</style>
+</head>
+<body>
+<div class="app show-info" id="app">
+  <nav class="rail" aria-label="Điều hướng"><div class="brand" aria-label="Relay">R</div><button class="icon" id="inbox" aria-label="Tin nhắn" title="Tin nhắn" aria-pressed="true" data-icon="chat"></button><button class="icon" id="contacts" aria-label="Danh bạ" title="Danh bạ" data-icon="people"></button><button class="icon" id="orgs" aria-label="Hộp thư chung" title="Hộp thư chung" data-icon="inbox"></button><button class="icon" id="theme" aria-label="Chế độ tối" title="Chế độ tối" aria-pressed="false" data-icon="moon"></button><button class="avatar chalk" id="profile" aria-label="Hồ sơ Gia" title="Gia">G</button></nav>
+  <aside class="side"><div class="sidehead"><div class="heading"><h1 id="listTitle">Tin nhắn</h1><button class="pop new" id="newChat" aria-label="Soạn tin mới" title="Soạn tin mới" data-icon="edit"></button></div><label class="search"><i data-icon="search"></i><input id="search" aria-label="Tìm cuộc trò chuyện" placeholder="Tìm cuộc trò chuyện…"></label><div class="tabs" id="tabs"></div></div><div class="list" id="list"></div></aside>
+  <main class="chat"><header class="chathead"><button class="icon back" id="back" aria-label="Danh sách trò chuyện" data-icon="back"></button><div class="who"><span id="headAvatar"></span><div><h2 id="name"></h2><small id="status"></small></div></div><button class="pop" id="info" title="Thông tin hội thoại" aria-label="Thông tin hội thoại" data-icon="info"></button></header>
+    <section class="history" id="history" role="log" aria-label="Lịch sử hội thoại"></section>
+    <form id="composer" class="compose"><div id="emojis" class="emojis" hidden></div><div class="entry"><button type="button" class="icon" id="emoji" aria-label="Chọn biểu cảm" title="Biểu cảm" data-icon="smile"></button><input id="draft" placeholder="Viết tin nhắn…" aria-label="Nội dung tin nhắn" autocomplete="off"><button class="pop send" aria-label="Gửi tin nhắn">Gửi <i data-icon="send"></i></button></div></form>
+  </main>
+  <aside class="details" id="details" aria-label="Thông tin hội thoại"></aside>
+</div>
+<dialog id="dialog"><div class="dialogtop"><h2 id="dialogTitle"></h2><button class="icon" id="close" aria-label="Đóng" data-icon="close"></button></div><div class="dialogbody" id="dialogBody"></div></dialog>
+<script>
+const paths={
+ moon:'<path d="M20.5 14.1A8.7 8.7 0 0 1 9.9 3.5a8.7 8.7 0 1 0 10.6 10.6Z"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+ chat:'<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-6 4v-4H4a2 2 0 0 1-2-2V7a3 3 0 0 1 3-3Z"/><path d="M7 9h10M7 13h6"/>',
+ people:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/>',
+ inbox:'<path d="m3 14 3-9h12l3 9v5H3zM3 14h5l2 3h4l2-3h5"/>',
+ search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',edit:'<path d="M12 5H5v14h14v-7M10 14l1-4 8-8 3 3-8 8z"/>',
+ send:'<path d="m3 10 18-7-6 18-3-8-9-3Zm9 3 9-10"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.3"/>',
+ smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 9v1m7-1v1m-8 3.5q4.5 6 9 0"/>',back:'<path d="m14 5-7 7 7 7"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',
+ spark:'<path d="m12 2 2.4 6.8L21 12l-6.6 2.7L12 22l-2.7-7.3L3 12l6.3-3.2z"/>',flower:'<path d="M12 9C6 0 2 6 7 11c-9 0-6 8 1 5-4 9 5 9 5 2 6 6 11 0 4-4 9-3 4-10-2-6 1-7-6-7-3 1Z"/>'
+};
+const icon=id=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[id]+'</svg>';
+document.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML=icon(n.dataset.icon));
+const $=id=>document.getElementById(id), make=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n};
+const threads=[
+ {name:'Design Club',tag:'Nhóm',color:'graphite',glyph:'spark',status:'4 thành viên · 3 đang online',people:'Gia, Kỳ, Linh và Minh',log:[['Kỳ','09:38','T gửi bản cover mới cho team xem nè ✨'],['Kỳ','09:39',null],['Gia','09:41','Nền trắng nhìn thoáng, chữ cũng dễ đọc hơn.'],['Linh','09:42','Chốt bảng màu này nha 🤍']],unread:0},
+ {name:'Vĩnh Kỳ',tag:'Cá nhân',color:'stone',glyph:'K',status:'Đang online',log:[['Kỳ','09:35','T vừa cập nhật mockup nha.']],unread:2},
+ {name:'IT Support',tag:'Hộp thư',color:'silver',glyph:'inbox',status:'Có người đang trực',log:[['IT Support','09:18','Kỳ đã tiếp nhận yêu cầu của bạn.']],unread:1},
+ {name:'Linh Nguyễn',tag:'Cá nhân',color:'mist',glyph:'L',status:'Đang online',log:[['Linh','08:55','Oke để t xem thử nhé!']],unread:0},
+ {name:'Team đồ án',tag:'Nhóm',color:'ash',glyph:'people',status:'5 thành viên',log:[['Minh','08:40','Hẹn cả nhóm lúc 2 giờ chiều.']],unread:0},
+ {name:'Minh Anh',tag:'Cá nhân',color:'chalk',glyph:'M',status:'Đang offline',log:[['Minh','08:12','Cảm ơn Gia nha.']],unread:0}
+];
+let current=0,filter='Tất cả',mode='inbox';const drafts=new Map();
+function avatar(t){const n=make('span','avatar '+t.color);if(paths[t.glyph])n.innerHTML=icon(t.glyph);else n.textContent=t.glyph;return n}
+function poster(){const p=make('div','poster');p.innerHTML='<strong>RELAY<span>CLUB!</span></strong><span class="flower" aria-hidden="true">✿</span><span class="smile" aria-hidden="true">'+icon('smile')+'</span>';return p}
+function popup(title,...nodes){$('dialogTitle').textContent=title;$('dialogBody').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal()}
+function setTheme(dark){
+ document.documentElement.dataset.theme=dark?'dark':'light';
+ $('theme').setAttribute('aria-pressed',String(dark));
+ $('theme').title=dark?'Chuyển sang giao diện sáng':'Chuyển sang giao diện tối';
+ $('theme').innerHTML=icon(dark?'sun':'moon');
+}
+$('theme').onclick=()=>setTheme(document.documentElement.dataset.theme!=='dark');
+setTheme(new URLSearchParams(location.search).get('theme')==='dark');
+function infoSections(t){
+ const card=make('div','profilecard');
+ card.append(avatar(t),make('h3','',t.name),make('small','',t.tag+' · '+t.status));
+ function section(title,content,open=false){
+   const row=make('details');row.open=open;row.append(make('summary','',title),content);return row;
+ }
+ const sections=[card];
+ if(t.people)sections.push(section('Thành viên',make('p','',t.people),true));
+ const hasFile=t.log.some(entry=>entry[2]===null);
+ const file=hasFile?make('button','','relay-club.png'):make('p','','Chưa có tệp được chia sẻ.');
+ if(hasFile)file.onclick=()=>popup('relay-club.png',poster());
+ sections.push(section('Ảnh và tệp đã chia sẻ',file,hasFile));
+ return sections;
+}
+function select(i){drafts.set(current,$('draft').value);current=i;threads[i].unread=0;$('draft').value=drafts.get(i)||'';$('emojis').hidden=true;$('app').classList.add('mobile-chat');renderList();renderChat()}
+function norm(text){return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase()}
+function renderList(){
+ const tabs=mode==='inbox'?['Tất cả','Chưa đọc','Nhóm']:[];
+ $('tabs').replaceChildren(...tabs.map(f=>{const b=make('button','',f);b.setAttribute('aria-pressed',filter===f);b.onclick=()=>{filter=f;renderList()};return b}));
+ $('list').replaceChildren();threads.forEach((t,i)=>{
+ if((mode==='contacts'&&t.tag!=='Cá nhân')||(mode==='orgs'&&t.tag!=='Hộp thư')||(filter==='Nhóm'&&t.tag!=='Nhóm')||(filter==='Chưa đọc'&&!t.unread)||!norm(t.name).includes(norm($('search').value)))return;
+ const row=make('button','thread'+(current===i?' selected':'')),summary=make('span','summary'),a=make('span','threadtop'),b=make('span','threadbottom');const last=t.log.at(-1);
+ a.append(make('b','',t.name),make('small','',last[1]));b.append(make('span','',(last[0]==='Gia'?'Bạn: ':'')+(last[2]??'Ảnh đính kèm')));if(t.unread)b.append(make('span','unread',String(t.unread)));
+ summary.append(a,b);row.append(avatar(t),summary);row.onclick=()=>select(i);$('list').append(row)});
+ if(!$('list').children.length)$('list').append(make('p','empty','Không có cuộc trò chuyện phù hợp.'));
+}
+function renderChat(){
+ $('details').replaceChildren(...infoSections(threads[current]));
+ const t=threads[current];$('name').textContent=t.name;$('headAvatar').replaceChildren(avatar(t));$('status').replaceChildren();if(/online|đang trực/.test(t.status))$('status').append(make('span','statusdot'));$('status').append(document.createTextNode(t.status));
+ $('history').replaceChildren(make('div','date','Hôm nay'));t.log.forEach(([sender,time,body])=>{
+ const mine=sender==='Gia',line=make('div','msgline'+(mine?' mine':'')),msg=make('div','msg'),by=make('div','by');by.append(make('b','',mine?'Bạn':sender),document.createTextNode('  ·  '+time));msg.append(by);
+ if(!mine)line.append(avatar(sender==='Kỳ'?threads[1]:sender==='Linh'?threads[3]:t));
+ if(body!==null)msg.append(make('div','bubble',body));else{const btn=make('button','artcard');btn.setAttribute('aria-label','Xem ảnh Relay Club');const caption=make('span','file');caption.append(make('b','','relay-club.png'),make('small','','PNG'));btn.append(poster(),caption);btn.onclick=()=>popup('relay-club.png',poster());msg.style.width='min(310px, 80%)';msg.append(btn)}
+ line.append(msg);$('history').append(line)});$('history').scrollTop=$('history').scrollHeight;
+}
+for(const [id,label] of [['inbox','Tin nhắn'],['contacts','Danh bạ'],['orgs','Hộp thư chung']])$(id).onclick=()=>{mode=id;filter='Tất cả';$('search').value='';$('listTitle').textContent=label;['inbox','contacts','orgs'].forEach(n=>$(n).setAttribute('aria-pressed',n===id));$('app').classList.remove('mobile-chat');renderList()};
+$('search').oninput=renderList;$('back').onclick=()=>$('app').classList.remove('mobile-chat');$('close').onclick=()=>$('dialog').close();
+$('profile').onclick=()=>popup('Gia',make('p','','Tài khoản cá nhân · Đang online'));
+const wide=matchMedia('(min-width:1100px)');
+function syncInfoButton(){
+ if(wide.matches){
+   $('info').removeAttribute('aria-haspopup');$('info').setAttribute('aria-controls','details');
+   $('info').setAttribute('aria-expanded',String($('app').classList.contains('show-info')));
+ }else{
+   $('info').setAttribute('aria-haspopup','dialog');$('info').removeAttribute('aria-expanded');$('info').removeAttribute('aria-controls');
+ }
+}
+wide.addEventListener('change',syncInfoButton);syncInfoButton();
+$('info').onclick=()=>{
+ if(wide.matches){$('app').classList.toggle('show-info');syncInfoButton()}
+ else popup('Thông tin hội thoại',...infoSections(threads[current]));
+};
+$('newChat').onclick=()=>popup('Soạn tin nhắn',...threads.map((t,i)=>{const b=make('button','who contact');b.append(avatar(t),make('b','',t.name));b.onclick=()=>{$('dialog').close();$('inbox').click();select(i);$('draft').focus()};return b}));
+$('emoji').onclick=()=>{$('emojis').hidden=!$('emojis').hidden};for(const e of ['🤍','✨','👍','😂','🎉']){const b=make('button','',e);b.type='button';b.onclick=()=>{$('draft').setRangeText(e,$('draft').selectionStart,$('draft').selectionEnd,'end');$('emojis').hidden=true;$('draft').focus()};$('emojis').append(b)}
+$('composer').onsubmit=e=>{e.preventDefault();const msg=$('draft').value.trim();if(!msg)return;threads[current].log.push(['Gia',new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}),msg]);$('draft').value='';$('emojis').hidden=true;renderList();renderChat();$('draft').focus()};
+renderList();renderChat();
+</script>
+</body></html>

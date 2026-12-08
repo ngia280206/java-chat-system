@@ -59,8 +59,8 @@ public final class FxmlViewLoader {
         if (type == NewConversationDialogController.class) return new NewConversationDialogController(context.chat(), null, context.social(), navigator);
         if (type == AiAssistantPopupController.class) return new AiAssistantPopupController(context.assistant());
         if (type == FriendsController.class) return new FriendsController(context.social(), context.chat(), navigator);
-        if (type == FriendRequestsController.class) return new FriendRequestsController(context.social(), navigator);
-        if (type == BlockedUsersController.class) return new BlockedUsersController(context.social(), navigator);
+        if (type == FriendRequestsController.class) return new FriendRequestsController(context.social(), null);
+        if (type == BlockedUsersController.class) return new BlockedUsersController(context.social());
         if (type == AddFriendDialogController.class) return new AddFriendDialogController(context.social(), null, context.chat(), navigator);
         if (type == GroupManagementController.class) return new GroupManagementController(context.groups(), navigator);
         if (type == GroupDetailsController.class) return new GroupDetailsController(context.groups(), context.session(), context.social(), navigator);
@@ -72,7 +72,7 @@ public final class FxmlViewLoader {
         if (type == ChangePasswordController.class) return new ChangePasswordController(context.auth(), navigator);
         if (type == SpamReportsController.class) return new SpamReportsController(context.reports(), navigator);
         if (type == ReportDetailController.class) return new ReportDetailController(context.reports(), navigator);
-        if (type == NewReportDialogController.class) return new NewReportDialogController(context.reports(), context.chat(), context.session());
+        if (type == NewReportDialogController.class) return new NewReportDialogController(context.reports(), context.chat(), context.social(), context.session());
         throw new IllegalArgumentException("No explicit controller constructor for " + type.getName());
     }
 }

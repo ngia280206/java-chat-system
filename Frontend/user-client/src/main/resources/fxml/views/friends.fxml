@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import com.chatsystem.shared.ui.RelayIcon?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.chart.*?>
@@ -9,7 +10,7 @@
       <Label text="Friends" styleClass="page-title" />
       <Label text="Stay connected and manage your network." styleClass="page-subtitle" />
     </VBox>
-    <Button text="+ Add friend" styleClass="primary-button" fx:id="openAddFriendButton" onAction="#openAdd" />
+    <Button text="Add friend" styleClass="primary-button" fx:id="openAddFriendButton" onAction="#openAdd"><graphic><RelayIcon symbol="ADD_PERSON" /></graphic></Button>
   </HBox>
   <HBox spacing="12" alignment="CENTER_LEFT">
     <VBox spacing="14" styleClass="metric-card" HBox.hgrow="ALWAYS" prefWidth="0">
@@ -29,35 +30,41 @@
     </VBox>
   </HBox>
   <HBox spacing="12" alignment="CENTER_LEFT">
-    <Label text="All friends" styleClass="pill-active" />
-    <Button text="Requests" styleClass="pill" onAction="#requests" />
-    <Button text="Blocked" styleClass="pill" onAction="#blocked" />
+    <ToggleButton fx:id="allFriendsTab" text="All friends" styleClass="pill" onAction="#allFriends" />
+    <ToggleButton fx:id="requestsTab" text="Requests" styleClass="pill" onAction="#requests" />
+    <ToggleButton fx:id="blockedTab" text="Blocked" styleClass="pill" onAction="#blocked" />
   </HBox>
-  <VBox spacing="14" styleClass="card">
-    <Label text="Your friends" styleClass="section-title" />
-    <HBox spacing="12" alignment="CENTER_LEFT">
-      <TextField fx:id="friendSearchField" promptText="Search by name or username" styleClass="search-field" HBox.hgrow="ALWAYS" />
-      <CheckBox fx:id="onlineOnly" text="Online only" />
-      <ChoiceBox fx:id="friendSortChoice" />
-    </HBox>
-    <HBox spacing="12" alignment="CENTER_LEFT" styleClass="directory-heading">
-      <Label text="FRIEND" styleClass="table-heading" prefWidth="200" minWidth="200" />
-      <Label text="USERNAME" styleClass="table-heading" prefWidth="180" minWidth="180" />
-      <Label text="STATUS" styleClass="table-heading" prefWidth="110" minWidth="110" />
-      <Label text="ACTIONS" styleClass="table-heading" prefWidth="300" minWidth="300" />
-    </HBox>
-    <ListView fx:id="friendList" styleClass="directory-list" prefHeight="240" />
-    <HBox fx:id="selectedFriendActions" spacing="12" alignment="CENTER_LEFT">
-      <Button text="Message" styleClass="small-button" fx:id="messageFriendButton" onAction="#message" />
-      <Button text="Create group" styleClass="small-button" fx:id="createGroupButton" onAction="#createGroup" />
-      <Button text="Unfriend" styleClass="small-button" fx:id="removeFriendButton" onAction="#unfriend" />
-      <Button text="Block user" styleClass="small-button" fx:id="blockUserButton" onAction="#block" />
-    </HBox>
-  </VBox>
-  <HBox fx:id="socialConfirmationBar" managed="false" visible="false" spacing="8">
-    <Label fx:id="confirmationPrompt" text="Confirm this change?" />
-    <Button fx:id="confirmSocialButton" text="Confirm" onAction="#confirmSocial" />
-    <Button fx:id="cancelSocialButton" text="Cancel" onAction="#cancelSocial" />
-  </HBox>
-  <Label fx:id="socialFeedbackLabel" />
+  <fx:define>
+    <fx:include fx:id="requestsPanel" source="friend-requests.fxml" />
+    <fx:include fx:id="blockedPanel" source="blocked-users.fxml" />
+  </fx:define>
+  <StackPane fx:id="panelHost" alignment="TOP_LEFT">
+    <VBox fx:id="allFriendsPanel" spacing="14" styleClass="card">
+      <Label text="Your friends" styleClass="section-title" />
+      <HBox spacing="12" alignment="CENTER_LEFT">
+        <TextField fx:id="friendSearchField" promptText="Search by name or username" styleClass="search-field" HBox.hgrow="ALWAYS" />
+        <CheckBox fx:id="onlineOnly" text="Online only" />
+        <ChoiceBox fx:id="friendSortChoice" />
+      </HBox>
+      <HBox spacing="12" alignment="CENTER_LEFT" styleClass="directory-heading">
+        <Label text="FRIEND" styleClass="table-heading" prefWidth="200" minWidth="200" />
+        <Label text="USERNAME" styleClass="table-heading" prefWidth="180" minWidth="180" />
+        <Label text="STATUS" styleClass="table-heading" prefWidth="110" minWidth="110" />
+        <Label text="ACTIONS" styleClass="table-heading" prefWidth="300" minWidth="300" />
+      </HBox>
+      <ListView fx:id="friendList" styleClass="directory-list" prefHeight="240" />
+      <HBox fx:id="selectedFriendActions" spacing="12" alignment="CENTER_LEFT">
+        <Button text="Message" styleClass="small-button" fx:id="messageFriendButton" onAction="#message" />
+        <Button text="Create group" styleClass="small-button" fx:id="createGroupButton" onAction="#createGroup" />
+        <Button text="Unfriend" styleClass="small-button" fx:id="removeFriendButton" onAction="#unfriend" />
+        <Button text="Block user" styleClass="small-button" fx:id="blockUserButton" onAction="#block" />
+      </HBox>
+      <HBox fx:id="socialConfirmationBar" managed="false" visible="false" spacing="8">
+        <Label fx:id="confirmationPrompt" text="Confirm this change?" />
+        <Button fx:id="confirmSocialButton" text="Confirm" onAction="#confirmSocial" />
+        <Button fx:id="cancelSocialButton" text="Cancel" onAction="#cancelSocial" />
+      </HBox>
+      <Label fx:id="socialFeedbackLabel" />
+    </VBox>
+  </StackPane>
 </VBox>

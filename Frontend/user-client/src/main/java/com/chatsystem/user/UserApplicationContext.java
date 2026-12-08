@@ -107,6 +107,7 @@ public final class UserApplicationContext implements AutoCloseable {
         AccountTasks.publish(() -> {
             if (closed || !token.equals(groups.sessionToken())) return;
             deviceWarning = new Alert(Alert.AlertType.WARNING);
+            deviceWarning.getDialogPane().getStylesheets().add(getClass().getResource(resourcePrefix + "/css/dark.css").toExternalForm());
             deviceWarning.setTitle("Xác minh thiết bị");
             deviceWarning.setHeaderText("Chưa xác minh được thiết bị cho tin nhắn mã hóa");
             deviceWarning.setContentText(message);
@@ -123,6 +124,7 @@ public final class UserApplicationContext implements AutoCloseable {
         AtomicBoolean confirmed = new AtomicBoolean();
         AccountTasks.publish(() -> {
             var dialog = new TextInputDialog();
+            dialog.getDialogPane().getStylesheets().add(getClass().getResource(resourcePrefix + "/css/dark.css").toExternalForm());
             dialog.setTitle("Verify device fingerprint");
             dialog.setHeaderText("Account #" + account + " · Device #" + device);
             dialog.setContentText("Enter the SHA-256 fingerprint the owner shared through another channel:");

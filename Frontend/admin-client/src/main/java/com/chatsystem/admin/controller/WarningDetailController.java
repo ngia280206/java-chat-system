@@ -72,8 +72,9 @@ public final class WarningDetailController implements DisposableController {
     }
 
     private void confirm(Decision decision) {
-        if (new Alert(Alert.AlertType.CONFIRMATION, decision + " this report?", ButtonType.OK, ButtonType.CANCEL)
-                .showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        var dialog = new Alert(Alert.AlertType.CONFIRMATION, decision + " this report?", ButtonType.OK, ButtonType.CANCEL);
+        dialog.getDialogPane().getStylesheets().add(navigator.stylesheet());
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         String notes = notesArea.getText();
         ServiceTasks.run(service, validationLabel, "Recording decision…", () -> decide(decision, notes, true), 
         result -> {

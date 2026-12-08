@@ -1,30 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.chart.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="content-wrap" spacing="22" fx:controller="com.chatsystem.user.controller.social.FriendRequestsController">
-  <Label text="RELAY  /  FRIEND REQUESTS" styleClass="breadcrumb" />
-  <HBox spacing="12" alignment="CENTER_LEFT">
-    <VBox spacing="5" HBox.hgrow="ALWAYS">
-      <Label text="Friend requests" styleClass="page-title" />
-      <Label text="Review incoming requests and manage invitations you sent." styleClass="page-subtitle" />
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="card" spacing="14" fx:controller="com.chatsystem.user.controller.social.FriendRequestsController">
+  <Label text="Friend requests" styleClass="section-title" />
+  <TextField fx:id="requestSearchField" promptText="Filter incoming and sent requests by name" styleClass="search-field" />
+  <HBox spacing="16">
+    <VBox spacing="10" HBox.hgrow="ALWAYS" prefWidth="0">
+      <Label text="Incoming requests" styleClass="small-heading" />
+      <ListView fx:id="incomingList" styleClass="directory-list" prefHeight="185" />
+      <HBox fx:id="incomingSelectionActions" spacing="12" alignment="CENTER_LEFT">
+        <Button text="Accept" styleClass="primary-button" fx:id="acceptButton" onAction="#accept" />
+        <Button text="Decline" styleClass="secondary-button" fx:id="declineButton" onAction="#decline" />
+      </HBox>
     </VBox>
-    <Button text="Back to friends" styleClass="secondary-button" onAction="#back" />
+    <VBox spacing="10" HBox.hgrow="ALWAYS" prefWidth="0">
+      <Label text="Sent requests" styleClass="small-heading" />
+      <ListView fx:id="outgoingList" styleClass="directory-list" prefHeight="185" />
+      <Button text="Cancel request" styleClass="small-button" fx:id="cancelRequestButton" onAction="#requestCancel" />
+    </VBox>
   </HBox>
-  <TextField fx:id="requestSearchField" promptText="Filter incoming and sent requests by name" />
-  <VBox spacing="14" styleClass="card">
-    <Label text="Incoming requests" styleClass="section-title" />
-    <ListView fx:id="incomingList" styleClass="directory-list" prefHeight="185" />
-    <HBox fx:id="incomingSelectionActions" spacing="12" alignment="CENTER_LEFT">
-      <Button text="Accept" styleClass="primary-button" fx:id="acceptButton" onAction="#accept" />
-      <Button text="Decline" styleClass="secondary-button" fx:id="declineButton" onAction="#decline" />
-    </HBox>
-  </VBox>
-  <VBox spacing="14" styleClass="card">
-    <Label text="Sent requests" styleClass="section-title" />
-    <ListView fx:id="outgoingList" styleClass="directory-list" prefHeight="145" />
-    <Button text="Cancel request" styleClass="small-button" fx:id="cancelRequestButton" onAction="#requestCancel" />
-  </VBox>
   <HBox fx:id="requestConfirmationBar" managed="false" visible="false" spacing="8">
     <Label text="Cancel this sent request?" />
     <Button fx:id="confirmRequestButton" text="Confirm" onAction="#confirmCancel" />

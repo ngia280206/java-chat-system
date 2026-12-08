@@ -5,10 +5,14 @@ import com.chatsystem.shared.service.*;
 import com.chatsystem.user.navigation.*;
 import com.chatsystem.user.controller.group.CreateGroupDialogController;
 import com.chatsystem.user.ui.cell.FriendCell;
+import javafx.beans.InvalidationListener;
+import javafx.beans.WeakInvalidationListener;
 import javafx.collections.transformation.*;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import java.util.*;
 
 public final class FriendsController {
@@ -16,6 +20,11 @@ public final class FriendsController {
     private final SocialService social;
     private final ChatService chat;
     private final UserNavigator nav;
+    @FXML private ToggleButton allFriendsTab, requestsTab, blockedTab;
+    @FXML private StackPane panelHost;
+    @FXML private VBox allFriendsPanel, requestsPanel, blockedPanel;
+    @FXML private FriendRequestsController requestsPanelController;
+    @FXML private BlockedUsersController blockedPanelController;
     @FXML private HBox selectedFriendActions;
     @FXML
     private TextField friendSearchField;
@@ -31,6 +40,7 @@ public final class FriendsController {
     private CheckBox onlineOnly;
     @FXML private Label friendsMetric, onlineMetric, requestsMetric;
     private Runnable pending;
+    private InvalidationListener refreshFriends;
 
     public FriendsController(SocialService s, ChatService c, UserNavigator n) {
         social = s;
@@ -40,6 +50,9 @@ public final class FriendsController {
 
     @FXML
     private void initialize() {
+        var tabs = new ToggleGroup();
+        tabs.getToggles().addAll(allFriendsTab, requestsTab, blockedTab);
+        allFriendsTab.setSelected(true);
         com.chatsystem.user.ui.SelectionActions.showWhenSelected(selectedFriendActions,friendList);
         friendsMetric.textProperty().bind(javafx.beans.binding.Bindings.size(social.getFriends()).asString());
         onlineMetric.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(() -> Long.toString(social.getFriends().stream().filter(UserAccount::isOnline).count()), social.getFriends()));
@@ -59,10 +72,11 @@ public final class FriendsController {
         friendSortChoice.valueProperty().addListener((o, a, b) -> sort.run());
         onlineOnly.selectedProperty().addListener((o, a, b) -> filter.run());
         friendSearchField.textProperty().addListener((o, a, b) -> filter.run());
-        social.getFriends().addListener((javafx.beans.InvalidationListener) o -> {
+        refreshFriends = o -> {
             sort.run();
             filter.run();
-        });
+        };
+        social.getFriends().addListener(new WeakInvalidationListener(refreshFriends));
         sort.run();
         filter.run();
         friendList.setPlaceholder(new Label("No friends match the selected filter"));
@@ -161,6 +175,28 @@ public final class FriendsController {
     @FXML
     private void openAdd() {
         nav.showDialog("/fxml/dialogs/add-friend.fxml", "Find people");
+    }
+
+    @FXML
+    private void allFriends() {
+        nav.navigate(ViewRequest.of(UserRoute.FRIENDS));
+    }
+
+    public void showTab(UserRoute route) {
+        ToggleButton tab;
+        VBox panel;
+        switch (route) {
+            case FRIENDS -> { tab = allFriendsTab; panel = allFriendsPanel; }
+            case FRIEND_REQUESTS -> { tab = requestsTab; panel = requestsPanel; }
+            case BLOCKED_USERS -> { tab = blockedTab; panel = blockedPanel; }
+            default -> throw new IllegalArgumentException("Unknown Friends tab: " + route);
+        }
+        tab.setSelected(true);
+        if (panelHost.getChildren().contains(panel)) return;
+        cancelSocial();
+        requestsPanelController.cancelDecision();
+        blockedPanelController.cancelUnblock();
+        panelHost.getChildren().setAll(panel);
     }
 
     @FXML

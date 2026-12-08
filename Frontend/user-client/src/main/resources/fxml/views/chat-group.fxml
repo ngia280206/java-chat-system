@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import com.chatsystem.shared.ui.RelayIcon?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.chart.*?>
@@ -8,7 +9,7 @@
       <HBox spacing="12" alignment="CENTER_LEFT">
         <Label text="Messages" styleClass="section-title" />
         <Region HBox.hgrow="ALWAYS" />
-        <Button text="+ New" styleClass="small-button" onAction="#newConversation" />
+        <Button text="New" styleClass="small-button" onAction="#newConversation"><graphic><RelayIcon symbol="PLUS" /></graphic></Button>
       </HBox>
       <TextField fx:id="conversationSearchField" promptText="Search conversations" styleClass="search-field" />
       <HBox spacing="12" alignment="CENTER_LEFT">
@@ -27,10 +28,10 @@
             <Label fx:id="conversationTitle" styleClass="section-title" />
             <Label text="Conversation" styleClass="tiny-muted" />
           </VBox>
-          <Button text="Search" styleClass="small-button" fx:id="searchButton" onAction="#search" />
-          <Button text="Manage group" styleClass="small-button" onAction="#groupDetails" />
-          <Button text="✦ Ask AI" styleClass="small-button" fx:id="assistantButton" onAction="#assistant" />
-          <Button text="Clear history" styleClass="small-button" fx:id="clearHistoryButton" onAction="#clearHistory" />
+          <Button text="Search" styleClass="small-button" fx:id="searchButton" onAction="#search"><graphic><RelayIcon symbol="SEARCH" /></graphic></Button>
+          <Button text="Manage group" styleClass="small-button" onAction="#groupDetails"><graphic><RelayIcon symbol="GROUP" /></graphic></Button>
+          <Button text="Ask AI" styleClass="small-button" fx:id="assistantButton" onAction="#assistant"><graphic><RelayIcon symbol="SPARKLE" /></graphic></Button>
+          <Button text="Clear history" styleClass="small-button" fx:id="clearHistoryButton" onAction="#clearHistory"><graphic><RelayIcon symbol="TRASH" /></graphic></Button>
         </HBox>
       </top>
       <center>
@@ -49,7 +50,7 @@
               <Button fx:id="attachmentButton" text="+" />
             </StackPane>
             <TextField fx:id="messageField" promptText="Write a message..." HBox.hgrow="ALWAYS" />
-            <Button text="Send →" styleClass="primary-button" fx:id="sendButton" onAction="#send" />
+            <Button text="Send" styleClass="primary-button" fx:id="sendButton" onAction="#send"><graphic><RelayIcon symbol="SEND" /></graphic></Button>
           </HBox>
           <HBox spacing="12" alignment="CENTER_LEFT">
             <Button text="← Chats" styleClass="inline-link" onAction="#back" />
@@ -57,7 +58,7 @@
             <Button text="Older messages" styleClass="inline-link" onAction="#loadOlder" />
             <Region HBox.hgrow="ALWAYS" />
             <Button text="Hide selected messages" styleClass="inline-link" fx:id="hideMessageButton" onAction="#hideSelectedMessages" />
-            <Button text="Report selected" styleClass="inline-link" onAction="#reportSelected" />
+            <Button text="Report selected" styleClass="inline-link" onAction="#reportSelected"><graphic><RelayIcon symbol="FLAG" /></graphic></Button>
           </HBox>
         </VBox>
       </bottom>
@@ -68,7 +69,7 @@
       <Label text="Group members" styleClass="section-title" />
       <Label fx:id="memberFeedbackLabel" styleClass="tiny-muted" wrapText="true" />
       <ListView fx:id="chatMemberList" styleClass="conversation-list" prefHeight="320" />
-      <Button text="Manage group" styleClass="small-button" onAction="#groupDetails" />
+      <Button text="Manage group" styleClass="small-button" onAction="#groupDetails"><graphic><RelayIcon symbol="GROUP" /></graphic></Button>
     </VBox>
   </right>
 </BorderPane>

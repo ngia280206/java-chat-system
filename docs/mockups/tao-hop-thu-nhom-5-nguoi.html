@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay · Từ năm tài khoản đến hộp thư chung</title>
+<style>
+  :root {color-scheme:dark;font:16px/1.55 "Segoe UI",sans-serif;background:#0b1119;color:#edf2fa}
+  * {box-sizing:border-box} body {max-width:1080px;margin:auto;padding:26px clamp(14px,4vw,48px)}
+  header,footer,.person,.step {display:flex;align-items:center;gap:12px}
+  header,footer {justify-content:space-between} header {border-bottom:1px solid #2c394a;padding-bottom:18px}
+  header b {letter-spacing:.08em} button {color:inherit;background:#213046;border:1px solid #3c5069;font:inherit;padding:8px 15px;border-radius:9px;cursor:pointer}
+  button:hover {border-color:#9aaeff} button:focus-visible {outline:2px solid #b4c0ff;outline-offset:3px}
+  h1 {font-size:clamp(28px,4vw,42px);letter-spacing:-.04em;margin:24px 0 18px}
+  h2 {font-size:25px;line-height:1.25;margin:10px 0} h3 {font-size:17px;margin:0 0 15px}
+  main {display:grid;grid-template-columns:230px 1fr;border:1px solid #2d3c50;border-radius:16px;overflow:hidden;background:#141f2d}
+  aside {background:#111a25;border-right:1px solid #2d3c50;padding:25px 19px}
+  .person {padding:11px 0}.person strong,.person small {display:block}.person small,.muted,small {color:#a5b5c9}
+  .avatar {width:35px;height:35px;border-radius:11px;display:grid;place-items:center;background:#303b54;color:#cbd5ee;font-weight:700}
+  .current .avatar {background:#454c86;color:#fff}.current strong {color:#bfcbff}
+  section {padding:clamp(18px,3vw,35px);min-width:0}.step {color:#b4c3ff;font-size:13px;font-weight:650}
+  progress {max-width:95px;height:6px;accent-color:#91a5ff}
+  p {margin:0 0 18px}.detail {border:1px solid #304155;background:#101923;border-radius:13px;padding:18px 20px;min-height:160px;margin:20px 0}
+  dl {margin:0} dt {font-size:12px;color:#a5b5c9} dd {margin:2px 0 10px} dd:last-child {margin-bottom:0}
+  .primary {background:#9dabff;border-color:transparent;color:#121a30;font-weight:700}
+  .log {margin:0;padding:0;list-style:none}.log li+li {border-top:1px solid #293647;margin-top:10px;padding-top:10px}
+  .log b {font-size:13px;color:#b6c7ff}.log span {display:block}
+  #back:disabled {opacity:.4;cursor:default}
+  @media(max-width:720px){main{display:block}aside{border:0;border-bottom:1px solid #2d3c50;padding:14px}#people{display:flex;flex-wrap:wrap;gap:10px}.person{padding:0}.person small,.avatar{display:none}aside h3{margin-bottom:6px}}
+</style>
+<header><b>RELAY <small>MESSENGER</small></b><button id="restart">Chạy lại từ đầu</button></header>
+<h1>Hộp thư của nhóm dự án</h1>
+<main>
+  <aside><h3>Năm tài khoản</h3><div id="people"></div></aside>
+  <section aria-live="polite">
+    <div class="step"><progress id="progress" max="7"></progress><span id="position"></span></div>
+    <h2 id="title"></h2><p id="description" class="muted"></p>
+    <div id="detail" class="detail"></div>
+    <footer><button id="back">Quay lại</button><button id="next" class="primary"></button></footer>
+  </section>
+</main>
+<script>
+  const people = [
+    ['Lead','Quản trị viên trong ví dụ'], ['BA','Người gửi yêu cầu'], ['Design','Người gửi yêu cầu'],
+    ['Dev','Đại diện xử lý lỗi'], ['Test','Đại diện kiểm thử']
+  ];
+  const history = [
+    ['BA','Trên màn hình đăng nhập, nút “Quên mật khẩu” bấm không được.'],
+    ['Relay','Đã giao yêu cầu cho Dev đang trực.'],
+    ['Dev · Hỗ trợ dự án','Mình đã sửa nút, nhờ Test kiểm tra lại trên bản mới.'],
+    ['Relay','Dev đã bàn giao cho Test.'],
+    ['Test · Hỗ trợ dự án','Mình đã thử trên bản mới. Nút mở đúng màn hình đặt lại mật khẩu.'],
+    ['Relay','Test đã đánh dấu yêu cầu là đã giải quyết.']
+  ];
+  const steps = [
+    {role:'Lead',title:'Chưa có nhóm hay hộp thư',desc:'Năm người đã có tài khoản Relay riêng. Cả đội muốn có một nơi để BA và Design báo lỗi mà không phải tìm xem ai đang trực.',facts:[['Hộp thư dự án','Chưa tạo'],['Ai có thể tạo?','Trong ví dụ này, Lead được cấp quyền Admin trên Relay.']],action:'Mở Admin Client'},
+    {role:'Lead',title:'Lead thiết lập hộp thư',desc:'Trong mục Quản lý hộp thư, Lead đặt tên và chọn người nhận việc. Đây là một địa chỉ liên hệ chung mà cả đội có thể tìm trong danh bạ.',facts:[['Tên hộp thư','Hỗ trợ dự án'],['Đại diện được xử lý và trả lời','Dev và Test, mỗi người dùng tài khoản riêng'],['Ai được liên hệ?','Cả 5 thành viên dự án']],action:'Tạo hộp thư'},
+    {role:'BA',title:'BA tìm thấy “Hỗ trợ dự án”',desc:'Hộp thư vừa xuất hiện trong danh bạ của BA và Design. Mỗi người có thể mở yêu cầu riêng. BA muốn báo một lỗi đăng nhập.',facts:[['Gửi đến','Hỗ trợ dự án'],['BA soạn tin',history[0][1]],['Ca trực lúc này','Dev online và đang trực. Test chưa vào ca.']],action:'Gửi yêu cầu của BA'},
+    {role:'Dev',title:'Dev nhận việc trong hộp thư',desc:'Relay giao yêu cầu cho Dev vì Dev đang trực. Dev mở Hộp thư phụ trách, đọc báo lỗi của BA và trả lời bằng tài khoản của mình.',count:2,action:'Gửi phản hồi của Dev'},
+    {role:'Dev',title:'Dev bàn giao cho Test',desc:'Test đã online và vào ca. Trong chính yêu cầu này, Dev chọn Bàn giao → Test để Test kiểm tra bản sửa.',count:3,action:'Bàn giao cho Test'},
+    {role:'Test',title:'Test tiếp nhận cùng yêu cầu',desc:'Test đọc được báo lỗi ban đầu và phản hồi của Dev. Sau khi kiểm tra, Test báo kết quả cho BA rồi đóng yêu cầu.',count:4,action:'Gửi kết quả và đóng'},
+    {role:'BA',title:'BA thấy kết quả ở cuộc trò chuyện ban đầu',desc:'BA vẫn nhắn với “Hỗ trợ dự án” và thấy ai đã trả lời từng tin. Design có thể gửi một yêu cầu khác mà không đọc được cuộc trao đổi riêng của BA.',count:6,action:'Mô phỏng lại'}
+  ];
+  let index=0;
+  const el=id=>document.getElementById(id);
+  function make(tag,text,cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
+  function show(){
+    const s=steps[index];
+    el('people').replaceChildren(...people.map(([name,desc])=>{
+      const line=make('div','','person'+(name===s.role?' current':''));
+      const label=make('div','');label.append(make('strong',name),make('small',desc));
+      line.append(make('span',name[0],'avatar'),label);return line;
+    }));
+    el('progress').value=index+1; el('position').textContent='Bước '+(index+1)+' / '+steps.length+' · Góc nhìn '+s.role;
+    el('title').textContent=s.title;el('description').textContent=s.desc;
+    const detail=el('detail');detail.replaceChildren();
+    if(s.facts){
+      const list=make('dl','');for(const [term,value] of s.facts)list.append(make('dt',term),make('dd',value));
+      detail.append(list);
+    } else {
+      detail.append(make('h3','Hỗ trợ dự án · Yêu cầu #1042'));
+      const list=make('ol','','log');for(const [name,text] of history.slice(0,s.count)){
+        const row=make('li','');row.append(make('b',name),make('span',text));list.append(row);
+      }
+      detail.append(list);
+    }
+    el('back').disabled=index===0;el('next').textContent=s.action;
+  }
+  el('back').onclick=()=>{if(index>0)index--;show()};
+  el('next').onclick=()=>{index=(index+1)%steps.length;show()};
+  el('restart').onclick=()=>{index=0;show()};
+  show();
+</script>
+</html>

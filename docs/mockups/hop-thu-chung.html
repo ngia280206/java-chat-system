@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hộp thư chung · Relay Messenger</title>
+<style>
+  :root { color-scheme:dark; --bg:#0b1119; --side:#111b27; --panel:#15212e; --line:#2b394b; --muted:#a4b4c7; --blue:#aebcff; --green:#84debf; font:15px/1.5 "Segoe UI",Arial,sans-serif; color:#edf2fb; background:var(--bg) }
+  * { box-sizing:border-box } body,h1,h2,h3,p { margin:0 } button,input,select { font:inherit } button,select { cursor:pointer }
+  button,select,input { color:inherit; background:#203043; border:1px solid var(--line); border-radius:9px; padding:8px 12px }
+  button:hover,select:hover { border-color:#8398f0 } :focus-visible { outline:2px solid var(--blue); outline-offset:3px }
+  button:disabled,input:disabled { opacity:.52; cursor:default } [hidden]{display:none!important}
+  body { display:grid; grid-template-columns:206px minmax(0,1fr); min-height:100vh }
+  aside { background:var(--side); border-right:1px solid var(--line); padding:29px 17px; display:flex; flex-direction:column; gap:36px }
+  .brand,.identity,.row,.meta,.actions { display:flex; align-items:center; gap:10px }
+  .mark { width:39px;height:39px;display:grid;place-items:center;background:#637eff;border-radius:12px;font-size:23px;font-weight:750 }
+  .brand b { display:block;font-size:20px;line-height:1.12;letter-spacing:.06em }
+  small,.sub,.section { color:var(--muted) } small,.section { font-size:12px } .brand small,.section { letter-spacing:.09em;font-weight:650 }
+  .section { margin-bottom:12px }.navitem { display:flex;align-items:center;gap:11px;padding:10px 12px;color:var(--muted);font-size:14px }
+  .symbol { width:19px;text-align:center;font-size:18px;line-height:1 } .active { color:#c4ceff;background:#283758;border-radius:9px;font-weight:650 }
+  .identity { margin-top:auto;border-top:1px solid var(--line);padding-top:19px }
+  .avatar { width:38px;height:38px;border-radius:50%;display:inline-grid;place-items:center;background:#454979;color:#e5e3ff;font-weight:700;flex:none }
+  main { width:100%; max-width:1560px;margin:auto;padding:24px clamp(16px,3vw,48px) 30px;align-self:start }
+  .top,.hero,.threadhead,.toolbar { display:flex;align-items:center;justify-content:space-between;gap:14px }
+  .top {font-size:13px;color:var(--muted)} .top label{display:flex;gap:8px;align-items:center}.top select{font-size:13px}
+  .hero { margin:30px 0 25px }.hero h1 {font-size:clamp(28px,3.2vw,44px);line-height:1.18;letter-spacing:-.045em;margin-bottom:6px}.hero .sub{font-size:14px}
+  .duty { color:var(--green);background:#16362e;border:1px solid #315448;border-radius:20px;padding:6px 12px;font-size:13px;white-space:nowrap }
+  .workspace { display:grid;grid-template-columns:minmax(236px,.78fr) minmax(0,1.75fr);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--side);min-height:530px }
+  .list { border-right:1px solid var(--line);padding:20px 13px }.list h2{font-size:18px;margin:0 6px 12px}
+  .filters{display:flex;gap:4px;margin:0 0 17px;flex-wrap:wrap}.filters button{font-size:12px;padding:5px 9px;border-color:transparent;background:transparent;color:var(--muted)}
+  .filters button[aria-pressed=true]{background:#293958;color:#c6d0ff}
+  .item { display:block;text-align:left;width:100%;background:transparent;border:1px solid transparent;padding:12px;margin-bottom:6px }
+  .item[aria-current=true]{background:#23334c;border-color:#455a82}.item strong{display:block;margin:4px 0;font-size:15px}.item small{display:block}
+  .status {font-size:11px;font-weight:650;color:var(--blue)} .pending{color:#edc487}.done{color:var(--green)}
+  .thread { display:flex;flex-direction:column;min-width:0;background:#101922 }.threadhead{border-bottom:1px solid var(--line);padding:18px 22px;background:var(--panel);flex-wrap:wrap}
+  .threadhead h2{font-size:21px;letter-spacing:-.025em}.threadhead small{display:block;margin-top:4px}
+  .timeline{padding:18px 22px;flex:1;min-height:246px;max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:13px}
+  .message{align-self:flex-start;max-width:84%}.message.mine{align-self:flex-end}.message small{display:block;margin:0 4px 3px}.mine small{text-align:right}
+  .bubble{background:#223143;border-radius:12px 12px 12px 3px;padding:9px 13px;overflow-wrap:anywhere;white-space:pre-wrap}.mine .bubble{background:#304873;border-radius:12px 12px 3px 12px}
+  .event {align-self:center;color:#a1b2cb;font-size:12px;text-align:center}.event::before{content:"◇ ";color:var(--blue)}
+  .bottom {padding:12px 20px 18px;border-top:1px solid var(--line);background:var(--panel)} .toolbar{margin-bottom:12px;flex-wrap:wrap;font-size:13px}
+  .actions{gap:6px;flex-wrap:wrap}.actions button{font-size:12px;padding:5px 9px}
+  .composer {display:flex;gap:8px}.composer input{flex:1;min-width:0;background:#0e1824}.primary {background:#9aaaff;color:#10192e;border-color:transparent;font-weight:700}
+  .empty{padding:14px;color:var(--muted);font-size:14px}
+  @media(max-width:1050px){body{grid-template-columns:156px minmax(0,1fr)}aside{padding:24px 10px}main{padding:20px 16px}.workspace{grid-template-columns:228px minmax(0,1fr)}}
+  @media(max-width:800px){body{display:block}aside{flex-direction:row;padding:10px 16px;align-items:center;justify-content:space-between}aside nav{display:none}.identity{margin:0;padding:0;border:0}.hero{margin:20px 0}.workspace{grid-template-columns:195px minmax(0,1fr)}}
+  @media(max-width:590px){.workspace{display:block}.list{border-right:0;border-bottom:1px solid var(--line)}#items{display:flex;overflow:auto;gap:5px}.item{min-width:158px;width:158px}.filters{margin-bottom:6px}.hero,.top{align-items:flex-start;flex-wrap:wrap}.timeline{max-height:370px}.threadhead,.timeline,.bottom{padding:14px}}
+</style>
+<aside>
+  <div class="brand"><span class="mark">R</span><div><b>RELAY</b><small>MESSENGER</small></div></div>
+  <nav aria-label="Vị trí trong Relay"><p class="section">KHÔNG GIAN CỦA TÔI</p>
+    <div class="navitem"><span class="symbol">◌</span>Trò chuyện</div><div class="navitem"><span class="symbol">♧</span>Bạn bè</div>
+    <div class="navitem"><span class="symbol">◫</span>Nhóm</div><div class="navitem active"><span class="symbol">✉</span>Hộp thư chung</div>
+  </nav>
+  <div class="identity"><span id="avatar" class="avatar"></span><div><b id="identity"></b><br><small>Đang online</small></div></div>
+</aside>
+<main>
+  <header class="top"><span>Relay &nbsp;/&nbsp; Hộp thư chung</span><label>Xem mẫu với vai <select id="viewer">
+    <option value="Gia">Gia · Phụ trách</option><option value="Kỳ">Kỳ · Phụ trách</option><option value="Minh">Minh · Người gửi</option>
+  </select></label></header>
+  <div class="hero"><div><h1>IT Support</h1><p class="sub">Hộp thư hỗ trợ kỹ thuật</p></div><span class="duty">● &nbsp; 2 người đang trực</span></div>
+  <div class="workspace">
+    <section class="list"><h2 id="listTitle"></h2><div id="filters" class="filters"></div><div id="items"></div></section>
+    <section class="thread" aria-label="Chi tiết yêu cầu">
+      <header class="threadhead"><div><h2 id="subject"></h2><small id="details"></small></div><b id="state" class="status"></b></header>
+      <div id="timeline" class="timeline" role="log" aria-label="Lịch sử hội thoại"></div>
+      <div id="bottom" class="bottom"><div class="toolbar"><span id="owner"></span><div id="actions" class="actions"></div></div>
+        <form id="composer" class="composer"><input id="draft" aria-label="Nội dung tin nhắn" autocomplete="off" maxlength="2000"><button id="send" class="primary">Gửi ↑</button></form>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  const threads = [
+    { id:1042, title:'Không kết nối được VPN', sender:'Minh', handler:'Gia', resolved:false, log:[
+      { by:'Minh', time:'09:41', text:'Mình đã nhập đúng mật khẩu nhưng VPN vẫn báo hết thời gian kết nối.' },
+      { time:'09:42', text:'Gia đã nhận xử lý yêu cầu' },
+      { by:'Gia', time:'09:43', text:'Chào Minh, mình đang kiểm tra. Bạn dùng Wi-Fi văn phòng hay mạng ở nhà?' },
+      { by:'Minh', time:'09:44', text:'Mình dùng mạng ở nhà nhé.' }
+    ]},
+    { id:1043, title:'Cấp quyền thư mục chung', sender:'Linh', handler:null, resolved:false, log:[{by:'Linh',time:'09:45',text:'Mình cần quyền đọc thư mục tài liệu của dự án.'}] },
+    { id:1041, title:'Đổi thiết bị xác thực', sender:'An', handler:'Kỳ', resolved:false, log:[{by:'An',time:'09:20',text:'Mình vừa đổi điện thoại, nhờ hỗ trợ cập nhật thiết bị xác thực.'}] }
+  ];
+  const el = id => document.getElementById(id);
+  let role='Gia', filter='Tất cả', current=1042;
+  const status=t=>t.resolved?'Đã giải quyết':t.handler?'Đang xử lý':'Chờ nhận';
+  const tone=t=>t.resolved?'done':t.handler?'':'pending';
+  const now=()=>new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+  function node(tag, content, style='') {
+    const n=document.createElement(tag); n.className=style; n.textContent=content; return n;
+  }
+  function button(label, action) {
+    const b=node('button',label); b.type='button'; b.onclick=action; return b;
+  }
+  function visible(t) {
+    if(role==='Minh') return t.sender===role;
+    return filter==='Tất cả' || (filter==='Của tôi' && t.handler===role) || (filter==='Chờ nhận' && !t.handler && !t.resolved);
+  }
+  function render() {
+    const staff=role!=='Minh';
+    el('identity').textContent=role; el('avatar').textContent=role[0];
+    el('listTitle').textContent=staff?'Hộp thư phụ trách':'Yêu cầu của tôi';
+    const filters=staff?['Tất cả','Của tôi','Chờ nhận']:[];
+    el('filters').replaceChildren(...filters.map(name=>{
+      const b=button(name,()=>{filter=name;render()}); b.setAttribute('aria-pressed',name===filter); return b;
+    }));
+    const rows=threads.filter(visible);
+    const t=rows.find(row=>row.id===current) || rows[0];
+    current=t?.id;
+    el('items').replaceChildren(...rows.map(row=>{
+      const b=button('',()=>{current=row.id;el('draft').value='';render()});
+      b.className='item'; b.setAttribute('aria-current',row.id===current);
+      b.append(node('span',status(row),'status '+tone(row)),node('strong',row.title),node('small',row.sender+' · #'+row.id));
+      return b;
+    }));
+    el('timeline').replaceChildren(); el('actions').replaceChildren();
+    el('bottom').hidden=!t;
+    el('subject').textContent=t?.title || 'Chưa có yêu cầu';
+    el('details').textContent=t?'#'+t.id+' · '+(staff?'Người gửi: '+t.sender:'Gửi đến IT Support'):'';
+    el('state').textContent=t?status(t):''; if(!t) return;
+    el('state').className='status '+tone(t);
+    for(const entry of t.log){
+      if(!entry.by){el('timeline').append(node('div',entry.text+' · '+entry.time,'event'));continue}
+      const m=node('div','','message'+(entry.by===role?' mine':''));
+      const name=entry.by===t.sender?entry.by:'IT Support · '+entry.by;
+      m.append(node('small',name+' · '+entry.time),node('div',entry.text,'bubble')); el('timeline').append(m);
+    }
+    el('timeline').scrollTop=el('timeline').scrollHeight;
+    el('owner').textContent=t.handler?'Phụ trách · '+t.handler:'Đang chờ người phụ trách';
+    function change(label, update, event) {
+      el('actions').append(button(label,()=>{update(); t.log.push({time:now(),text:event});el('draft').value='';render()}));
+    }
+    if(staff && !t.handler && !t.resolved) change('Nhận xử lý',()=>t.handler=role,role+' đã nhận xử lý yêu cầu');
+    if(staff && t.handler===role && !t.resolved){
+      const next=role==='Gia'?'Kỳ':'Gia';
+      change('Bàn giao cho '+next,()=>t.handler=next,role+' đã bàn giao cho '+next);
+      change('Đánh dấu đã xong',()=>t.resolved=true,role+' đã đánh dấu yêu cầu là đã giải quyết');
+    }
+    const canSend=!staff || (t.handler===role && !t.resolved);
+    el('draft').disabled=el('send').disabled=!canSend;
+    el('draft').placeholder=canSend?(t.resolved?'Nhắn để mở lại yêu cầu…':'Viết phản hồi…'):(t.resolved?'Yêu cầu đã được giải quyết':'Người phụ trách hiện tại có thể trả lời');
+  }
+  el('viewer').onchange=e=>{role=e.target.value;filter='Tất cả';el('draft').value='';render()};
+  el('composer').onsubmit=e=>{
+    e.preventDefault();const text=el('draft').value.trim();if(!text || el('send').disabled)return;
+    const t=threads.find(row=>row.id===current);
+    if(t.resolved){t.resolved=false;t.handler=null;t.log.push({time:now(),text:role+' đã mở lại yêu cầu'})}
+    t.log.push({by:role,time:now(),text});el('draft').value='';render();
+  };
+  render();
+</script>
+</html>

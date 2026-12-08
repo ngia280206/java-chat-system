@@ -27,7 +27,10 @@ public final class EntityDemoMain extends Application {
         admin.setOnAction(e -> openAdmin()); customer.setOnAction(e -> openUser("alex.morgan@example.com", "Customer · Alex"));
         mia.setOnAction(e -> openUser("mia.tran@example.com", "Responder · Mia")); noah.setOnAction(e -> openUser("noah.wilson@example.com", "Responder · Noah"));
         content.getChildren().addAll(admin, customer, mia, noah);
-        launcher.setTitle("Relay frontend development launcher"); launcher.setScene(new Scene(content, 540, 330));
+        title.getStyleClass().add("section-title");
+        Scene scene = new Scene(content, 540, 365);
+        scene.getStylesheets().add(getClass().getResource("/relay-demo/user/css/dark.css").toExternalForm());
+        launcher.setTitle("Relay frontend development launcher"); launcher.setScene(scene);
         launcher.show(); openAdmin(); openUser("alex.morgan@example.com", "Customer · Alex");
         openUser("mia.tran@example.com", "Responder · Mia"); openUser("noah.wilson@example.com", "Responder · Noah");
     }

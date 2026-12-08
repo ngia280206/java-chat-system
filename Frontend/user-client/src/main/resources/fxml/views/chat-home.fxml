@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import com.chatsystem.shared.ui.RelayIcon?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.chart.*?>
@@ -8,7 +9,7 @@
       <HBox spacing="12" alignment="CENTER_LEFT">
         <Label text="Messages" styleClass="section-title" />
         <Region HBox.hgrow="ALWAYS" />
-        <Button text="+ New" styleClass="small-button" onAction="#newConversation" />
+        <Button text="New" styleClass="small-button" onAction="#newConversation"><graphic><RelayIcon symbol="PLUS" /></graphic></Button>
       </HBox>
       <TextField fx:id="conversationSearchField" promptText="Search conversations" styleClass="search-field" />
       <HBox spacing="12" alignment="CENTER_LEFT">
@@ -28,9 +29,9 @@
         <Label text="Your conversations, all in one place" styleClass="section-title" />
         <Label text="Choose a chat or start a new conversation." styleClass="page-subtitle" />
         <HBox spacing="12" alignment="CENTER_LEFT">
-          <Button text="Start a conversation" styleClass="primary-button" fx:id="newConversationButton" onAction="#newConversation" />
-          <Button text="Search messages" styleClass="secondary-button" onAction="#searchMessages" />
-          <Button text="Explore groups" styleClass="secondary-button" onAction="#showGroups" />
+          <Button text="Start a conversation" styleClass="primary-button" fx:id="newConversationButton" onAction="#newConversation"><graphic><RelayIcon symbol="CHAT" /></graphic></Button>
+          <Button text="Search messages" styleClass="secondary-button" onAction="#searchMessages"><graphic><RelayIcon symbol="SEARCH" /></graphic></Button>
+          <Button text="Explore groups" styleClass="secondary-button" onAction="#showGroups"><graphic><RelayIcon symbol="GROUP" /></graphic></Button>
         </HBox>
         <Label text="Private chats and group conversations, together." styleClass="tiny-muted" />
       </VBox>

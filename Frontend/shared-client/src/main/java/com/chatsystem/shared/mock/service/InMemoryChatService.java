@@ -58,6 +58,14 @@ public final class InMemoryChatService implements ChatService, AutoCloseable {
                 .flatMap(m -> store.getUsers().stream().filter(u -> u.getId() == m.getUserId())).findFirst();
     }
 
+    @Override public Optional<UserAccount> entityRequester(long conversationId) {
+        var conversation = accessibleConversation(conversationId);
+        if (conversation == null || conversation.getEntityId() == 0 || entities.scope().getEntityId() == 0) {
+            return Optional.empty();
+        }
+        return store.getUsers().stream().filter(user -> user.getId() == conversation.getRequesterId()).findFirst();
+    }
+
     @Override public boolean isUnread(long conversationId) {
         UserAccount actor = actor();
         ConversationMember member = actor == null ? null : membership(conversationId, actor.getId());

@@ -100,10 +100,6 @@ public final class InMemoryEntityService implements EntityService {
         if (!admin()) return fail("Administrator access required");
         if (find(entityId) == null) return fail("Choose an entity");
         state.responders.removeIf(r -> r.getEntityId() == entityId && r.getUserId() == userId);
-        state.store.getConversations().stream().filter(c -> c.getEntityId() == entityId && c.getAssignedResponderId() == userId)
-                .sorted(Comparator.comparingLong(Conversation::getQueueOrder)).forEach(c -> {
-                    if (!"RESOLVED".equals(c.getAssignmentStatus())) state.assign(c, 0, "QUEUED", state.nextOrder());
-                });
         state.changed(); return ValidationResult.success(null);
     }
     @Override public ValidationResult<Void> setDuty(long entityId, boolean duty) {
@@ -134,7 +130,9 @@ public final class InMemoryEntityService implements EntityService {
     @Override public ValidationResult<Void> transfer(long conversationId, long targetUserId) {
         var c = conversation(conversationId);
         if (!canManage(c)) return fail("Only the assigned responder can transfer this conversation");
-        if (targetUserId == actor().getId() || state.eligible(c.getEntityId()).stream().noneMatch(u -> u.getId() == targetUserId)) return fail("Choose another online, on-duty responder");
+        if (targetUserId == actor().getId() || state.eligibleFor(c).stream().noneMatch(u -> u.getId() == targetUserId)) {
+            return fail("Choose another online, on-duty responder who did not open this conversation");
+        }
         state.assign(c, targetUserId, "ASSIGNED", c.getQueueOrder()); state.changed(); return ValidationResult.success(null);
     }
     @Override public ValidationResult<Void> resolve(long conversationId) {

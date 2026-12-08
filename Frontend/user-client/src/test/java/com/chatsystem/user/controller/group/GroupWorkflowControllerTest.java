@@ -12,6 +12,35 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GroupWorkflowControllerTest extends JavaFxTestSupport {
 
+    @Test void viewAllExpandsTheListInPlace() throws Exception {
+        workflow((context, stage, navigator) -> {
+            navigator.navigate(ViewRequest.of(UserRoute.GROUP_MANAGEMENT));
+            for (int i = 1; i <= 4; i++) {
+                assertTrue(context.groups().createGroup("Extra group " + i, "Test group").isSuccess());
+            }
+            ListView<?> groups = control(stage, "groupList", ListView.class);
+            Button viewAll = control(stage, "viewAllGroupsButton", Button.class);
+            assertEquals(4, groups.getItems().size());
+            double previewHeight = groups.getPrefHeight();
+            groups.getSelectionModel().selectFirst();
+            Object selected = groups.getSelectionModel().getSelectedItem();
+
+            viewAll.fire();
+            assertEquals(UserRoute.GROUP_MANAGEMENT, navigator.currentRequest().route());
+            assertEquals(context.groups().getGroups(), groups.getItems());
+            assertTrue(groups.getPrefHeight() > previewHeight);
+            assertSame(selected, groups.getSelectionModel().getSelectedItem());
+            assertEquals("Show less", viewAll.getText());
+
+            viewAll.fire();
+            assertEquals(4, groups.getItems().size());
+            assertEquals(previewHeight, groups.getPrefHeight());
+            assertSame(selected, groups.getSelectionModel().getSelectedItem());
+            click(stage, "manageMembersButton");
+            assertEquals(UserRoute.GROUP_DETAILS, navigator.currentRequest().route());
+        });
+    }
+
     @Test void creatingGroupKeepsMembersChosenAcrossDifferentSearches() throws Exception {
         workflow((context, stage, navigator) -> {
             navigator.navigate(ViewRequest.of(UserRoute.GROUP_MANAGEMENT));

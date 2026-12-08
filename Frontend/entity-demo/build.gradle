@@ -16,6 +16,8 @@ application { mainClass = 'com.chatsystem.demo.EntityDemoMain' }
 tasks.named('processResources') {
     from('../user-client/src/main/resources') { into 'relay-demo/user' }
     from('../admin-client/src/main/resources') { into 'relay-demo/admin' }
+    from('../theme') { into 'relay-demo/user' }
+    from('../theme') { into 'relay-demo/admin' }
 }
 tasks.withType(Test).configureEach {
     useJUnitPlatform()

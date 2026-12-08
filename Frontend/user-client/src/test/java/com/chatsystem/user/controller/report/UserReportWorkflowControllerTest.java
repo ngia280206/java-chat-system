@@ -1,6 +1,7 @@
 package com.chatsystem.user.controller.report;
 
 import com.chatsystem.shared.mock.MockFixtures;
+import com.chatsystem.shared.model.Message;
 import com.chatsystem.shared.model.status.ReportStatus;
 import com.chatsystem.user.*;
 import com.chatsystem.user.navigation.*;
@@ -11,6 +12,51 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UserReportWorkflowControllerTest extends JavaFxTestSupport {
+    @Test void reportPickerUpdatesWhenMessagesArriveOrAreHidden() throws Exception {
+        onFx(() -> {
+            var context = TestContexts.create();
+            context.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false);
+            for (var conversation : java.util.List.copyOf(context.chat().getConversations())) {
+                assertTrue(context.chat().clearHistory(conversation.getId()).isSuccess());
+            }
+            Stage stage = new Stage();
+            Stage dialog = null;
+            try {
+                var nav = new UserNavigator(stage, context);
+                nav.start();
+                dialog = nav.showDialog("/fxml/dialogs/new-report.fxml", "New report");
+                @SuppressWarnings("unchecked")
+                var choices = (ComboBox<Message>) dialog.getScene().lookup("#messageChoice");
+                var submit = control(dialog, "submitReportButton", Button.class);
+                var empty = label(dialog, "emptyMessageLabel");
+                assertTrue(empty.isVisible());
+                assertTrue(choices.isDisabled());
+                assertTrue(submit.isDisabled());
+
+                long id = MockFixtures.DIRECT_CONVERSATION_ID;
+                context.store().createMockMessage(id, MockFixtures.DEMO_USER_ID, "My own message");
+                assertTrue(choices.getItems().isEmpty());
+                var incoming = context.store().createMockMessage(id, 2, "Message loaded after opening");
+                assertEquals(java.util.List.of(incoming), choices.getItems());
+                assertFalse(empty.isVisible());
+                assertFalse(choices.isDisabled());
+                assertFalse(submit.isDisabled());
+                assertTrue(choices.getConverter().toString(incoming).contains(incoming.getContent()));
+
+                choices.setValue(incoming);
+                var next = context.store().createMockMessage(id, 2, "Another incoming message");
+                assertSame(incoming, choices.getValue());
+                assertTrue(context.chat().hideMessage(incoming.getId()).isSuccess());
+                assertNull(choices.getValue());
+                assertEquals(java.util.List.of(next), choices.getItems());
+            } finally {
+                if (dialog != null) dialog.close();
+                stage.close();
+                context.close();
+            }
+        });
+    }
+
     @Test void reportSubmissionSearchAndDetailNavigationAreInteractive() throws Exception { onFx(() -> {
         var context=com.chatsystem.user.TestContexts.create();context.auth().login(MockFixtures.DEMO_EMAIL,MockFixtures.DEMO_PASSWORD,false);var stage=new Stage();
         try { var navigator=new UserNavigator(stage,context);navigator.start();navigator.navigate(ViewRequest.of(UserRoute.SPAM_REPORTS));

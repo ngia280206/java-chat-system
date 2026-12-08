@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import com.chatsystem.shared.ui.RelayIcon?>
 <?import javafx.scene.layout.*?><?import javafx.scene.control.*?>
 <BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.chatsystem.admin.controller.AdminShellController" styleClass="app-root" prefWidth="1480" prefHeight="920">
  <left><VBox spacing="12" styleClass="sidebar" prefWidth="240" minWidth="240" maxWidth="240">
   <HBox spacing="12" alignment="CENTER_LEFT" ><StackPane styleClass="brand-badge"><Label text="R" styleClass="brand-mark" /></StackPane><VBox spacing="1"><Label text="RELAY" styleClass="brand-name" /><Label text="ADMIN CONSOLE" styleClass="brand-subtitle" /></VBox></HBox><Region prefHeight="20"/><Label text="WORKSPACE" styleClass="sidebar-heading"/>
-  <Button fx:id="dashboardButton" text="  Overview" styleClass="nav-active" prefWidth="206"/><Button fx:id="analyticsButton" text="  Statistics" styleClass="nav-button" prefWidth="206"/><Button fx:id="usersButton" text="  People" styleClass="nav-button" prefWidth="206"/><Button fx:id="groupsButton" text="  Groups" styleClass="nav-button" prefWidth="206"/><Button fx:id="moderationButton" text="  Warnings" styleClass="nav-button" prefWidth="206"/>
-  <Region prefHeight="15"/><Label text="ACCOUNT" styleClass="sidebar-heading" /><StackPane fx:id="settingsWrapper"><Button fx:id="settingsButton" text="  Settings" styleClass="nav-button" prefWidth="206"/></StackPane><StackPane fx:id="helpWrapper"><Button fx:id="helpButton" text="  Help &amp; support" styleClass="nav-button" prefWidth="206"/></StackPane>
- <Button fx:id="signOutButton" text="Sign out" onAction="#logout" styleClass="nav-button"/><Label fx:id="logoutFeedback" wrapText="true"/>
+  <Button fx:id="dashboardButton" text="Overview" styleClass="nav-active" prefWidth="206"><graphic><RelayIcon symbol="OVERVIEW" /></graphic></Button>
+  <Button fx:id="analyticsButton" text="Statistics" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="CHART" /></graphic></Button>
+  <Button fx:id="usersButton" text="People" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="PEOPLE" /></graphic></Button>
+  <Button fx:id="groupsButton" text="Groups" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="GROUP" /></graphic></Button>
+  <Button fx:id="moderationButton" text="Warnings" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="WARNING" /></graphic></Button>
+  <Region prefHeight="15"/><Label text="ACCOUNT" styleClass="sidebar-heading" /><StackPane fx:id="settingsWrapper"><Button fx:id="settingsButton" text="Settings" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="SETTINGS" /></graphic></Button></StackPane><StackPane fx:id="helpWrapper"><Button fx:id="helpButton" text="Help &amp; support" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="HELP" /></graphic></Button></StackPane>
+ <Button fx:id="signOutButton" text="Sign out" onAction="#logout" styleClass="nav-button"><graphic><RelayIcon symbol="SIGN_OUT" /></graphic></Button><Label fx:id="logoutFeedback" wrapText="true"/>
  <Region VBox.vgrow="ALWAYS"/><VBox spacing="14" styleClass="sidebar-footer"><HBox spacing="12" alignment="CENTER_LEFT" ><StackPane styleClass="avatar"><Label text="AD" styleClass="avatar-label" /></StackPane><VBox spacing="14" ><Label text="System Admin" styleClass="small-heading" /><Label text="Administrator" styleClass="tiny-muted" /></VBox></HBox></VBox></VBox></left><center><ScrollPane fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" styleClass="content-scroll"><content><StackPane fx:id="contentHost"/></content></ScrollPane></center>
 </BorderPane>
