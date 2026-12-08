@@ -10,6 +10,32 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SocialWorkflowControllerTest extends JavaFxTestSupport {
+    @Test void switchingTabsKeepsTheFriendsHeaderAndSearch() throws Exception { workflow((context, stage, navigator) -> {
+        navigator.navigate(ViewRequest.of(UserRoute.FRIENDS));
+        Button add = control(stage, "openAddFriendButton", Button.class);
+        Label pending = control(stage, "requestsMetric", Label.class);
+        TextField search = control(stage, "friendSearchField", TextField.class);
+        search.setText("Mia");
+
+        control(stage, "requestsTab", ToggleButton.class).fire();
+        assertSame(add, control(stage, "openAddFriendButton", Button.class));
+        assertSame(pending, control(stage, "requestsMetric", Label.class));
+        assertTrue(control(stage, "requestsTab", ToggleButton.class).isSelected());
+        assertNull(stage.getScene().lookup("#friendList"));
+        control(stage, "incomingList", ListView.class).getSelectionModel().selectFirst();
+        click(stage, "acceptButton");
+        assertEquals("0", pending.getText());
+
+        control(stage, "blockedTab", ToggleButton.class).fire();
+        assertSame(add, control(stage, "openAddFriendButton", Button.class));
+        assertNotNull(stage.getScene().lookup("#blockedList"));
+        assertNull(stage.getScene().lookup("#incomingList"));
+        control(stage, "allFriendsTab", ToggleButton.class).fire();
+        assertSame(search, control(stage, "friendSearchField", TextField.class));
+        assertEquals("Mia", search.getText());
+        assertTrue(control(stage, "allFriendsTab", ToggleButton.class).isSelected());
+    }); }
+
     @Test void searchMessageBlockAndUnblockStayConsistent() throws Exception { workflow((context, stage, navigator) -> {
         navigator.navigate(ViewRequest.of(UserRoute.FRIENDS));
         ListView<?> friends = control(stage, "friendList", ListView.class); assertEquals(3, friends.getItems().size());

@@ -76,8 +76,9 @@ public final class UserDetailsController {
     }
 
     private boolean confirm(String message) {
-        return new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.OK, ButtonType.CANCEL)
-                .showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+        var dialog = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.OK, ButtonType.CANCEL);
+        dialog.getDialogPane().getStylesheets().add(navigator.stylesheet());
+        return dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
     }
 
     private void confirmDelete() {

@@ -128,22 +128,29 @@ class ChatWorkflowControllerTest extends JavaFxTestSupport {
         }});
     }
 
-    @Test void assistantUsesSelectedConversationAndRejectsBlankPrompt() throws Exception {
+    @Test void assistantUsesComposerDraftAndRejectsBlankPrompt() throws Exception {
         onFx(() -> { try (var w = Workflow.open()) {
             w.navigator.navigate(ViewRequest.conversation(UserRoute.CHAT_GROUP, MockFixtures.GROUP_CONVERSATION_ID));
             @SuppressWarnings("unchecked") ListView<com.chatsystem.shared.model.Message> messages = w.control("messageList", ListView.class);
-            messages.getSelectionModel().selectFirst(); String selectedText = messages.getSelectionModel().getSelectedItem().getContent();
+            messages.getSelectionModel().selectFirst();
+            var composer = w.control("messageField", TextField.class);
+            composer.setText("My reply draft");
             w.click("assistantButton");
             Stage assistant = w.navigator.assistantStage().orElseThrow();
             TextArea prompt = (TextArea) assistant.getScene().getRoot().lookup("#promptField");
             Button send = (Button) assistant.getScene().getRoot().lookup("#sendPromptButton");
             Label response = (Label) assistant.getScene().getRoot().lookup("#responseLabel");
-            assertTrue(prompt.getText().contains(selectedText));
-            ((Button) assistant.getScene().getRoot().lookup("#summarizePromptButton")).fire();
-            assertTrue(prompt.getText().toLowerCase().contains("summarize"));
-            prompt.clear(); send.fire(); assertTrue(response.getText().contains("Enter a prompt"));
-            prompt.setText("Please summarize"); send.fire();
-            assertTrue(response.getText().startsWith("Recent conversation:"));
+            Label feedback = (Label) assistant.getScene().getRoot().lookup("#feedbackLabel");
+            assertEquals("My reply draft", prompt.getText());
+            prompt.clear();
+            send.fire();
+            assertTrue(feedback.getText().contains("enter a draft"));
+            assertEquals("My reply draft", composer.getText());
+            prompt.setText("Revised reply");
+            send.fire();
+            assertEquals("Revised reply", response.getText());
+            ((Button) assistant.getScene().getRoot().lookup("#applyDraftButton")).fire();
+            assertEquals("Revised reply", composer.getText());
             assertEquals(3, w.context.chat().getMessages(MockFixtures.GROUP_CONVERSATION_ID).size());
         }});
     }

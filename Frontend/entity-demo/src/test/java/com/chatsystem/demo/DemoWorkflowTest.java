@@ -70,6 +70,8 @@ class DemoWorkflowTest {
             var conversation = customer.chat().getSelectedConversation(); assertNotNull(conversation);
             long id = conversation.getId(); send(customerStage, "Please help");
             assertTrue(first.chat().getConversations().contains(conversation));
+            assertEntityRow(customerStage, id, "Support");
+            assertEntityRow(firstStage, id, "Alex Morgan · Support");
             firstNav.navigate(ViewRequest.conversation(UserRoute.CHAT_PRIVATE, id));
             ((TextField) customerStage.getScene().lookup("#messageField")).setText("Customer's unsent draft");
             send(firstStage, "Mia here");
@@ -94,6 +96,19 @@ class DemoWorkflowTest {
             connections.forEach(c -> { try { c.close(); } catch (Exception error) { throw new AssertionError(error); } });
             customer.close(); first.close(); second.close(); admin.close();
         }
+    }
+    private static void assertEntityRow(Stage stage, long conversationId, String title) {
+        var root = stage.getScene().getRoot();
+        root.applyCss();
+        root.layout();
+        var row = root.lookup("#conversationList").lookupAll(".list-cell").stream()
+                .filter(node -> node instanceof ListCell<?> cell
+                        && cell.getItem() instanceof com.chatsystem.shared.model.Conversation conversation
+                        && conversation.getId() == conversationId)
+                .findFirst().orElseThrow();
+        assertEquals(title, ((Label) row.lookup(".list-title")).getText());
+        assertTrue(row.lookupAll(".tiny-muted").stream()
+                .anyMatch(node -> node instanceof Label label && "Organization".equals(label.getText())));
     }
     private static Stage stage(List<Stage> stages) { Stage stage = new Stage(); stages.add(stage); return stage; }
     private static void duty(Stage stage) {

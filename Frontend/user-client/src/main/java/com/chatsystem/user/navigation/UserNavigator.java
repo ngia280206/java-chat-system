@@ -5,6 +5,7 @@ import com.chatsystem.user.controller.UserShellController;
 import com.chatsystem.user.controller.auth.LoginController;
 import com.chatsystem.user.controller.auth.VerificationCodeController;
 import com.chatsystem.user.controller.chat.*;
+import com.chatsystem.user.controller.social.FriendsController;
 import com.chatsystem.user.ui.FxmlViewLoader;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -23,6 +24,7 @@ public final class UserNavigator {
     private final FxmlViewLoader views;
     private final ReadOnlyObjectWrapper<ViewRequest> currentRequest = new ReadOnlyObjectWrapper<>();
     private Parent shell;
+    private FxmlViewLoader.LoadedView friendsPage;
     private ChatConversationController visibleChat;
     private UserShellController shellController;
     private Stage assistantStage;
@@ -49,6 +51,7 @@ public final class UserNavigator {
                 assistantApply = null;
                 visibleChat = null;
                 shell = null;
+                friendsPage = null;
                 shellController = null;
             }
             navigate(ViewRequest.of(authenticated ? UserRoute.CHAT_HOME : UserRoute.LOGIN));
@@ -131,7 +134,17 @@ public final class UserNavigator {
                 shell = loaded.root();
                 shellController = (UserShellController) loaded.controller();
             }
-            shellController.show(request, routeContent(request));
+            if (request.route().sidebarRoute() == UserRoute.FRIENDS) {
+                if (friendsPage == null) {
+                    friendsPage = views.load("/fxml/views/friends.fxml");
+                    shellController.show(request, friendsPage.root());
+                }
+                ((FriendsController) friendsPage.controller()).showTab(request.route());
+                friendsPage.root().setUserData(request);
+            } else {
+                friendsPage = null;
+                shellController.show(request, routeContent(request));
+            }
             shellController.showSync(context.sync());
             if (stage.getScene() == null || stage.getScene().getRoot() != shell) setScene(stage, shell, profile);
         } else {
@@ -178,9 +191,6 @@ public final class UserNavigator {
             case CHAT_PRIVATE -> "chat-private";
             case CHAT_GROUP -> "chat-group";
             case MESSAGE_SEARCH -> "message-search";
-            case FRIENDS -> "friends";
-            case FRIEND_REQUESTS -> "friend-requests";
-            case BLOCKED_USERS -> "blocked-users";
             case GROUP_MANAGEMENT -> "group-management";
             case GROUP_DETAILS -> "group-details";
             case GROUP_INVITATIONS -> "group-invitations";

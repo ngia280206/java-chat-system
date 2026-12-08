@@ -79,6 +79,44 @@ class EntityWorkflowTest {
         assertSame(one, customer.open(entity.getId()).value().orElseThrow());
     }
 
+    @Test void lockingOrDeletingTheAssignedResponderRequeuesWithHistory() {
+        var entity = entity();
+        available(entity);
+        var conversation = customer.open(entity.getId()).value().orElseThrow();
+        long id = conversation.getId();
+        var message = customerChat.sendMessage(id, "Please help").value().orElseThrow();
+        var firstHistory = firstChat.getMessages(id);
+        assertEquals(2, conversation.getAssignedResponderId());
+
+        try (var accounts = new InMemoryAdminService(store)) {
+            assertTrue(accounts.lockUser(2).isSuccess());
+            assertEquals(4, conversation.getAssignedResponderId());
+            assertTrue(firstHistory.isEmpty());
+            assertEquals(message.getId(), secondChat.getMessages(id).get(0).getId());
+
+            assertTrue(accounts.deleteUser(4).isSuccess());
+            assertEquals("QUEUED", conversation.getAssignmentStatus());
+            assertEquals(0, conversation.getAssignedResponderId());
+            assertTrue(secondChat.getMessages(id).isEmpty());
+            assertEquals(message.getId(), customerChat.getMessages(id).get(0).getId());
+        }
+    }
+
+    @Test void requesterIsExcludedFromAssignmentAndTransfer() {
+        var entity = entity();
+        available(entity);
+        firstScope.select(0);
+        assertTrue(second.setDuty(entity.getId(), false).isSuccess());
+        var conversation = first.open(entity.getId()).value().orElseThrow();
+        assertEquals("QUEUED", conversation.getAssignmentStatus());
+        assertEquals(0, conversation.getAssignedResponderId());
+
+        assertTrue(second.setDuty(entity.getId(), true).isSuccess());
+        assertEquals(4, conversation.getAssignedResponderId());
+        assertFalse(second.transfer(conversation.getId(), 2).isSuccess());
+        assertEquals(4, conversation.getAssignedResponderId());
+    }
+
     @Test void scopeDisableAndMembershipChangesAreAuthoritative() {
         var entity = entity(); available(entity);
         var conversation = customer.open(entity.getId()).value().orElseThrow();

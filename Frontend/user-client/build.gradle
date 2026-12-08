@@ -11,6 +11,8 @@ java {
 }
 
 // Khai báo thư viện
+sourceSets.main.resources.srcDir(rootProject.file('Frontend/theme'))
+
 dependencies {
     implementation project(':shared-client')
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'

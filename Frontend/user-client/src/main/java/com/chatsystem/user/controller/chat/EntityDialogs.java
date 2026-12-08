@@ -52,8 +52,9 @@ public final class EntityDialogs {
         InvalidationListener changes = ignored -> filter.run(); service.revisionProperty().addListener(changes);
         dialog.setOnHidden(event -> service.revisionProperty().removeListener(changes)); dialog.show();
     }
-    public static void transfer(EntityService service, long conversationId, long entityId, long current, Window owner, String stylesheet, java.util.function.Consumer<String> feedback) {
-        var candidates = service.eligibleResponders(entityId).stream().filter(u -> u.getId() != current).toList();
+    public static void transfer(EntityService service, Conversation conversation, long current, Window owner, String stylesheet, java.util.function.Consumer<String> feedback) {
+        var candidates = service.eligibleResponders(conversation.getEntityId()).stream()
+                .filter(user -> user.getId() != current && user.getId() != conversation.getRequesterId()).toList();
         if (candidates.isEmpty()) { feedback.accept("No other online, on-duty responders are available"); return; }
         ChoiceDialog<UserAccount> dialog = new ChoiceDialog<>(candidates.get(0), candidates);
         dialog.initOwner(owner); dialog.initModality(javafx.stage.Modality.WINDOW_MODAL); dialog.setTitle("Transfer conversation"); dialog.setHeaderText("Choose an available responder; history stays with this conversation");
@@ -64,7 +65,7 @@ public final class EntityDialogs {
             users.setConverter(NewConversationDialogController.names());
         }
         dialog.showAndWait().ifPresent(user -> {
-            var result = service.transfer(conversationId, user.getId());
+            var result = service.transfer(conversation.getId(), user.getId());
             feedback.accept(result.isSuccess() ? "Conversation transferred" : result.errors().get(0).message());
         });
     }

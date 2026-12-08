@@ -3,7 +3,6 @@ package com.chatsystem.user.controller.social;
 import com.chatsystem.shared.model.FriendRequest;
 import com.chatsystem.shared.service.SocialService;
 import com.chatsystem.shared.validation.ValidationResult;
-import com.chatsystem.user.navigation.*;
 import com.chatsystem.user.ui.cell.FriendRequestCell;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -17,7 +16,6 @@ import java.util.function.LongFunction;
 
 public final class FriendRequestsController {
     private final SocialService social;
-    private final UserNavigator navigator;
     private final AdminService directory;
     private FriendRequest pendingCancellation;
     @FXML private HBox incomingSelectionActions; @FXML private Button cancelRequestButton;
@@ -27,9 +25,8 @@ public final class FriendRequestsController {
     @FXML private Label requestFeedbackLabel;
     @FXML private HBox requestConfirmationBar;
 
-    public FriendRequestsController(SocialService social, UserNavigator navigator) { this(social,null,navigator); }
-    public FriendRequestsController(SocialService social, AdminService directory, UserNavigator navigator) {
-        this.social=social;this.directory=directory;this.navigator=navigator;
+    public FriendRequestsController(SocialService social, AdminService directory) {
+        this.social=social;this.directory=directory;
     }
     @FXML private void initialize() {
         com.chatsystem.user.ui.SelectionActions.showWhenSelected(incomingSelectionActions,incomingList);com.chatsystem.user.ui.SelectionActions.showWhenSelected(cancelRequestButton,outgoingList);
@@ -74,8 +71,7 @@ public final class FriendRequestsController {
         }
         cancelDecision();
     }
-    @FXML private void cancelDecision() { pendingCancellation = null; requestConfirmationBar.setManaged(false); requestConfirmationBar.setVisible(false); }
-    @FXML private void back() { navigator.navigate(ViewRequest.of(UserRoute.FRIENDS)); }
+    @FXML void cancelDecision() { pendingCancellation = null; requestConfirmationBar.setManaged(false); requestConfirmationBar.setVisible(false); }
     private void run(ListView<FriendRequest> list, LongFunction<ValidationResult<Void>> action, String success) {
         FriendRequest request = list.getSelectionModel().getSelectedItem(); if (request == null) { feedback("Choose a request"); return; }
         apply(() -> action.apply(request.getId()), success);

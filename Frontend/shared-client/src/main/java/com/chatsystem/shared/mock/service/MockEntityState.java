@@ -32,6 +32,10 @@ public final class MockEntityState {
                 .filter(u -> { var r = member(id, u.getId()); return r != null && r.isOnDuty(); })
                 .sorted(Comparator.comparingLong(UserAccount::getId)).toList();
     }
+    List<UserAccount> eligibleFor(Conversation conversation) {
+        return eligible(conversation.getEntityId()).stream()
+                .filter(user -> user.getId() != conversation.getRequesterId()).toList();
+    }
     long nextOrder() { return ++order; }
     void assign(Conversation conversation, long target, String status, long queueOrder) {
         // Publish the assignment before membership notifications so all scopes see final authorization.
@@ -46,10 +50,23 @@ public final class MockEntityState {
         if (dispatching) return;
         dispatching = true;
         try {
+            var activeUsers = new HashSet<Long>();
+            store.getUsers().stream().filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                    .forEach(user -> activeUsers.add(user.getId()));
+            var invalidAssignments = store.getConversations().stream()
+                    .filter(c -> "ASSIGNED".equals(c.getAssignmentStatus()))
+                    .filter(c -> c.getAssignedResponderId() == c.getRequesterId()
+                            || !activeUsers.contains(c.getAssignedResponderId())
+                            || member(c.getEntityId(), c.getAssignedResponderId()) == null)
+                    .sorted(Comparator.comparingLong(Conversation::getQueueOrder).thenComparingLong(Conversation::getId))
+                    .toList();
+            for (var conversation : invalidAssignments) {
+                assign(conversation, 0, "QUEUED", nextOrder());
+            }
             var queued = store.getConversations().stream().filter(c -> "QUEUED".equals(c.getAssignmentStatus()))
                     .sorted(Comparator.comparingLong(Conversation::getQueueOrder).thenComparingLong(Conversation::getId)).toList();
             for (var conversation : queued) {
-                var target = eligible(conversation.getEntityId()).stream().min(Comparator
+                var target = eligibleFor(conversation).stream().min(Comparator
                         .comparingLong((UserAccount user) -> store.getConversations().stream()
                                 .filter(c -> "ASSIGNED".equals(c.getAssignmentStatus()) && c.getAssignedResponderId() == user.getId()).count())
                         .thenComparingLong(UserAccount::getId));

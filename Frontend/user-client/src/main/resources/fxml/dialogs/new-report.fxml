@@ -1,2 +1,23 @@
-<?xml version="1.0" encoding="UTF-8"?><?import javafx.scene.control.*?><?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.chatsystem.user.controller.report.NewReportDialogController" spacing="10" styleClass="dialog-content" prefWidth="500" prefHeight="360"><Label text="New report" styleClass="page-title"/><ComboBox fx:id="messageChoice" promptText="Choose a visible message" maxWidth="Infinity"/><TextArea fx:id="reasonField" promptText="Reason"/><Label fx:id="feedbackLabel"/><HBox spacing="8"><Button text="Cancel" onAction="#cancel"/><Button fx:id="submitReportButton" text="Submit" onAction="#submit"/></HBox></VBox>
+<?xml version="1.0" encoding="UTF-8"?>
+<?import com.chatsystem.shared.ui.RelayIcon?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.chatsystem.user.controller.report.NewReportDialogController"
+      spacing="10" styleClass="dialog-content" prefWidth="550">
+  <Label text="New report" styleClass="page-title" />
+  <Label text="Message to report" styleClass="form-label" />
+  <ComboBox fx:id="messageChoice" promptText="Choose a message from another user" maxWidth="Infinity"
+            accessibleText="Message to report" visibleRowCount="7" />
+  <Label fx:id="emptyMessageLabel" text="No reportable messages loaded. Open a chat and use Report selected on a message from someone else."
+         wrapText="true" styleClass="muted" />
+  <Label text="Reason" styleClass="form-label" />
+  <TextArea fx:id="reasonField" promptText="Why are you reporting this message?" accessibleText="Reason"
+            wrapText="true" prefRowCount="4" />
+  <Label fx:id="feedbackLabel" wrapText="true" styleClass="error-text" />
+  <HBox spacing="8">
+    <Button text="Cancel" onAction="#cancel" />
+    <Button fx:id="submitReportButton" text="Submit report" onAction="#submit" styleClass="primary-button">
+      <graphic><RelayIcon symbol="FLAG" /></graphic>
+    </Button>
+  </HBox>
+</VBox>

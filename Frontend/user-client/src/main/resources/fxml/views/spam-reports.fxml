@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import com.chatsystem.shared.ui.RelayIcon?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.chart.*?>
@@ -9,7 +10,7 @@
       <Label text="Spam reports" styleClass="page-title" />
       <Label text="Track the reports you have submitted." styleClass="page-subtitle" />
     </VBox>
-    <Button text="New report" styleClass="primary-button" fx:id="newReportButton" onAction="#create" />
+    <Button text="New report" styleClass="primary-button" fx:id="newReportButton" onAction="#create"><graphic><RelayIcon symbol="FLAG" /></graphic></Button>
   </HBox>
   <HBox spacing="12" alignment="CENTER_LEFT">
     <VBox spacing="14" styleClass="metric-card" HBox.hgrow="ALWAYS" prefWidth="0">
@@ -34,7 +35,7 @@
       <TextField fx:id="reportSearchField" promptText="Search your reports" HBox.hgrow="ALWAYS" />
       <ChoiceBox fx:id="statusChoice" />
       <ChoiceBox fx:id="sortChoice" />
-      <Button text="Search" styleClass="primary-button" fx:id="searchReportsButton" onAction="#search" />
+      <Button text="Search" styleClass="primary-button" fx:id="searchReportsButton" onAction="#search"><graphic><RelayIcon symbol="SEARCH" /></graphic></Button>
     </HBox>
     <Label fx:id="reportEmptyLabel" text="No reports match the current filters." managed="false" visible="false" />
     <HBox spacing="12" alignment="CENTER_LEFT" styleClass="directory-heading">

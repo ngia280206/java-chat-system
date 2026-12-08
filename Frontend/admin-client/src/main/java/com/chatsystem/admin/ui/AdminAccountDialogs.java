@@ -13,9 +13,7 @@ public final class AdminAccountDialogs {
     private AdminAccountDialogs() {}
     private static void style(Dialog<?> dialog, String stylesheet) {
         javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isFocused).findFirst().ifPresent(dialog::initOwner);
-        dialog.getDialogPane().getStylesheets().add(
-                stylesheet);
-        dialog.getDialogPane().setStyle("-fx-background-color: #15212E;");
+        dialog.getDialogPane().getStylesheets().add(stylesheet);
     }
     public static Optional<UserAccount> showEditor(AdminService service, UserAccount user) {
         return showEditor(service, user, AdminAccountDialogs.class.getResource("/css/dark.css").toExternalForm());
@@ -36,7 +34,7 @@ public final class AdminAccountDialogs {
         ChoiceBox<String> gender = new ChoiceBox<>();
         gender.getItems().setAll("Not specified", "Male", "Female", "Other");
         gender.setValue(creating ? "Not specified" : user.getGender());
-        Label feedback = new Label(); feedback.setWrapText(true); feedback.setStyle("-fx-text-fill: #EC657B;");
+        Label feedback = new Label(); feedback.setWrapText(true); feedback.getStyleClass().add("error-text");
         GridPane grid = new GridPane(); grid.setHgap(12); grid.setVgap(11); grid.setPadding(new Insets(15));
         String[] captions = {"Full name", "Username", "Email", "Address", "Date of birth", "Gender"};
         Control[] fields = {name, username, email, address, dob, gender};
@@ -76,7 +74,7 @@ public final class AdminAccountDialogs {
         ButtonType save = new ButtonType("Update password",ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save,ButtonType.CANCEL);
         PasswordField password = new PasswordField(), repeat = new PasswordField();
-        Label feedback = new Label(); feedback.setStyle("-fx-text-fill: #EC657B;");
+        Label feedback = new Label(); feedback.getStyleClass().add("error-text");
         VBox form = new VBox(10, new Label("New password (min. 8 characters)"), password,
                 new Label("Confirm new password"), repeat, feedback);
         form.setPadding(new Insets(16)); form.setPrefWidth(360); dialog.getDialogPane().setContent(form);

@@ -2,11 +2,13 @@ package com.chatsystem.shared.service;
 
 import com.chatsystem.shared.model.Conversation;
 import com.chatsystem.shared.model.Message;
+import com.chatsystem.shared.model.UserAccount;
 import com.chatsystem.shared.validation.ValidationResult;
 import javafx.beans.property.ReadOnlyIntegerProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.collections.ObservableList;
 import java.util.List;
+import java.util.Optional;
 
 /** Current active account's live, read-only conversations and visible messages. */
 public interface ChatService {
@@ -17,7 +19,14 @@ public interface ChatService {
     int getUnreadCount();
     ReadOnlyIntegerProperty unreadCountProperty();
     java.util.Optional<com.chatsystem.shared.model.UserAccount> directPeer(long conversationId);
+    /** Requester shown in the organization's inbox for an accessible conversation. */
+    default Optional<UserAccount> entityRequester(long conversationId) { return Optional.empty(); }
     default String titleOf(Conversation conversation) {
+        if (conversation.getEntityId() != 0) {
+            return entityRequester(conversation.getId())
+                    .map(requester -> requester.getDisplayName() + " · " + conversation.getName())
+                    .orElse(conversation.getName());
+        }
         return conversation.getName().isBlank()
                 ? directPeer(conversation.getId()).map(com.chatsystem.shared.model.UserAccount::getDisplayName)
                         .orElse("Direct conversation")

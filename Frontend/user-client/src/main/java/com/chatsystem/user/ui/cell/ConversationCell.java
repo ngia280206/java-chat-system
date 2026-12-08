@@ -1,6 +1,10 @@
 package com.chatsystem.user.ui.cell;
 
 import com.chatsystem.shared.model.Conversation;
+import com.chatsystem.shared.model.UserAccount;
+import com.chatsystem.shared.model.status.ConversationType;
+import javafx.beans.binding.Bindings;
+import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 
 public final class ConversationCell extends ListCell<Conversation> {
@@ -13,16 +17,27 @@ public final class ConversationCell extends ListCell<Conversation> {
         super.updateItem(item, empty);
         setText(null);
         if (empty || item == null) { setGraphic(null); return; }
-        var title = new javafx.scene.control.Label(chat.titleOf(item));
+        var title = new Label();
         title.getStyleClass().add("list-title");
-        title.textProperty().bind(chat.directPeer(item.getId()).map(com.chatsystem.shared.model.UserAccount::displayNameProperty).orElse(item.nameProperty()));
+        var peer = chat.directPeer(item.getId());
+        var requester = chat.entityRequester(item.getId());
+        if (requester.isPresent()) {
+            title.textProperty().bind(Bindings.createStringBinding(() -> chat.titleOf(item),
+                    requester.get().displayNameProperty(), item.nameProperty()));
+        } else {
+            title.textProperty().bind(peer.map(UserAccount::displayNameProperty).orElse(item.nameProperty()));
+        }
         var preview = new javafx.scene.control.Label();
         preview.getStyleClass().add("list-preview");
         preview.textProperty().bind(item.lastMessagePreviewProperty());
         var state = new javafx.scene.control.Label();
         state.getStyleClass().add("tiny-muted");
-        chat.directPeer(item.getId()).ifPresentOrElse(peer -> state.textProperty().bind(
-                javafx.beans.binding.Bindings.when(peer.onlineProperty()).then("Online").otherwise("Offline")), () -> state.setText("Group"));
+        if (item.getType() == ConversationType.ENTITY) {
+            state.setText("Organization");
+        } else {
+            peer.ifPresentOrElse(user -> state.textProperty().bind(
+                    Bindings.when(user.onlineProperty()).then("Online").otherwise("Offline")), () -> state.setText("Group"));
+        }
         var unread = new javafx.scene.control.Label();
         unread.getStyleClass().add("tiny-muted");
         unread.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(

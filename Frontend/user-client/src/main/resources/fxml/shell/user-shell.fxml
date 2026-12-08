@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import com.chatsystem.shared.ui.RelayIcon?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.control.*?>
 
@@ -20,16 +21,16 @@
       <ComboBox fx:id="identityChoice" promptText="Personal identity" maxWidth="206" visible="false" managed="false"/>
       <VBox fx:id="entityDutyBox" spacing="6" visible="false" managed="false"/>
       <Label text="YOUR SPACE" styleClass="sidebar-heading"/>
-      <Button fx:id="chatsButton" text="  Chats" styleClass="nav-active" maxWidth="230" prefWidth="206"/>
-      <Button fx:id="friendsButton" text="  Friends" styleClass="nav-button" maxWidth="230" prefWidth="206"/>
-      <Button fx:id="groupsButton" text="  Groups" styleClass="nav-button" maxWidth="230" prefWidth="206"/>
-      <Button fx:id="reportsButton" text="  Spam reports" styleClass="nav-button" maxWidth="230" prefWidth="206"/>
-      <Button fx:id="profileButton" text="  My profile" styleClass="nav-button" maxWidth="230" prefWidth="206"/>
+      <Button fx:id="chatsButton" text="Chats" styleClass="nav-active" maxWidth="230" prefWidth="206"><graphic><RelayIcon symbol="CHAT" /></graphic></Button>
+      <Button fx:id="friendsButton" text="Friends" styleClass="nav-button" maxWidth="230" prefWidth="206"><graphic><RelayIcon symbol="PEOPLE" /></graphic></Button>
+      <Button fx:id="groupsButton" text="Groups" styleClass="nav-button" maxWidth="230" prefWidth="206"><graphic><RelayIcon symbol="GROUP" /></graphic></Button>
+      <Button fx:id="reportsButton" text="Spam reports" styleClass="nav-button" maxWidth="230" prefWidth="206"><graphic><RelayIcon symbol="FLAG" /></graphic></Button>
+      <Button fx:id="profileButton" text="My profile" styleClass="nav-button" maxWidth="230" prefWidth="206"><graphic><RelayIcon symbol="PERSON" /></graphic></Button>
       <Region prefHeight="15"/>
       <Label text="ACCOUNT" styleClass="sidebar-heading"/>
-      <Button fx:id="settingsButton" text="  Settings" styleClass="nav-button" prefWidth="206"/>
+      <Button fx:id="settingsButton" text="Settings" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="SETTINGS" /></graphic></Button>
       <StackPane fx:id="helpWrapper" alignment="CENTER_LEFT">
-        <Button fx:id="helpButton" text="  Help &amp; support" styleClass="nav-button" prefWidth="206"/>
+        <Button fx:id="helpButton" text="Help &amp; support" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="HELP" /></graphic></Button>
       </StackPane>
       <Region minHeight="15" VBox.vgrow="ALWAYS"/>
       <VBox spacing="12" styleClass="sidebar-footer">
