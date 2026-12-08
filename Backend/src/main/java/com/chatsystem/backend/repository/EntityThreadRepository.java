@@ -110,6 +110,39 @@ public class EntityThreadRepository {
         }
     }
 
+    public boolean canRead(Connection connection, long actorId, Long actingEntityId, long threadId)
+            throws SQLException {
+        String sql = "SELECT 1 " + THREADS + ACTOR_SCOPE + " WHERE t.thread_id = ? AND " + CAN_READ;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, actorId);
+            statement.setObject(2, actingEntityId, Types.BIGINT);
+            statement.setLong(3, threadId);
+            try (var result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
+
+    public List<Long> queuedEntityIdsForResponder(Connection tx, long userId) throws SQLException {
+        String sql = """
+                SELECT e.entity_id FROM chat.entities e JOIN chat.entity_members m USING (entity_id)
+                WHERE m.user_id = ? AND m.on_duty AND e.enabled AND EXISTS (
+                    SELECT 1 FROM chat.entity_threads t
+                    WHERE t.entity_id = e.entity_id AND t.status = 'QUEUED' AND t.requester_id <> ?
+                )
+                ORDER BY e.entity_id
+                """;
+        try (var statement = tx.prepareStatement(sql)) {
+            statement.setLong(1, userId);
+            statement.setLong(2, userId);
+            try (var result = statement.executeQuery()) {
+                List<Long> ids = new ArrayList<>();
+                while (result.next()) ids.add(result.getLong("entity_id"));
+                return ids;
+            }
+        }
+    }
+
     public List<Long> queuedIds(Connection tx, long entityId) throws SQLException {
         String sql = """
                 SELECT thread_id FROM chat.entity_threads
@@ -141,6 +174,17 @@ public class EntityThreadRepository {
     public void updateAssignment(Connection tx, long threadId, Long responderId, String status,
                                  long queueOrder) throws SQLException {
         // The caller locks the thread and checks live presence before assigning.
+        if (!writeAssignment(tx, threadId, responderId, status, queueOrder)) {
+            throw new SQLException("Thread or assigned responder is unavailable.", "42501");
+        }
+    }
+
+    public boolean tryAssign(Connection tx, long threadId, long responderId, long queueOrder) throws SQLException {
+        return writeAssignment(tx, threadId, responderId, "ASSIGNED", queueOrder);
+    }
+
+    private boolean writeAssignment(Connection tx, long threadId, Long responderId, String status,
+                                    long queueOrder) throws SQLException {
         String sql = """
                 UPDATE chat.entity_threads t SET assigned_responder_id = ?, status = ?, queue_order = ?
                 WHERE t.thread_id = ? AND (? <> 'ASSIGNED' OR EXISTS (
@@ -158,9 +202,7 @@ public class EntityThreadRepository {
             statement.setLong(4, threadId);
             statement.setString(5, status);
             statement.setObject(6, responderId, Types.BIGINT);
-            if (statement.executeUpdate() == 0) {
-                throw new SQLException("Thread or assigned responder is unavailable.", "42501");
-            }
+            return statement.executeUpdate() == 1;
         }
     }
 
@@ -177,10 +219,19 @@ public class EntityThreadRepository {
     }
 
     public List<Long> invalidAssignedIds(Connection tx, long userId) throws SQLException {
+        return invalidAssignedIds(tx, Long.valueOf(userId));
+    }
+
+    public List<Long> invalidAssignedIds(Connection tx) throws SQLException {
+        return invalidAssignedIds(tx, null);
+    }
+
+    private List<Long> invalidAssignedIds(Connection tx, Long userId) throws SQLException {
         String sql = """
                 SELECT t.thread_id FROM chat.entity_threads t
                 JOIN chat.users u ON u.user_id = t.assigned_responder_id
-                WHERE t.assigned_responder_id = ? AND t.status = 'ASSIGNED'
+                WHERE t.status = 'ASSIGNED'
+                    AND (CAST(? AS bigint) IS NULL OR t.assigned_responder_id = ?)
                     AND (u.status <> 'ACTIVE' OR NOT EXISTS (
                         SELECT 1 FROM chat.entity_members m
                         WHERE m.entity_id = t.entity_id AND m.user_id = u.user_id
@@ -188,7 +239,8 @@ public class EntityThreadRepository {
                 ORDER BY t.queue_order, t.thread_id FOR UPDATE OF t
                 """;
         try (var statement = tx.prepareStatement(sql)) {
-            statement.setLong(1, userId);
+            statement.setObject(1, userId, Types.BIGINT);
+            statement.setObject(2, userId, Types.BIGINT);
             try (var result = statement.executeQuery()) {
                 List<Long> ids = new ArrayList<>();
                 while (result.next()) ids.add(result.getLong("thread_id"));

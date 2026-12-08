@@ -11,6 +11,7 @@ public class RequestRouter {
     private final AdminHandler admin;
     private final ReportHandler reports;
     private final AssistantHandler assistant;
+    private final EntityHandler entities;
 
     public RequestRouter(AuthHandler auth, SocialHandler social, ChatHandler chat, PresenceHandler presence) {
         this(auth, social, chat, presence, null, null, null);
@@ -18,6 +19,11 @@ public class RequestRouter {
 
     public RequestRouter(AuthHandler auth, SocialHandler social, ChatHandler chat, PresenceHandler presence,
                          AdminHandler admin, ReportHandler reports, AssistantHandler assistant) {
+        this(auth, social, chat, presence, admin, reports, assistant, null);
+    }
+
+    public RequestRouter(AuthHandler auth, SocialHandler social, ChatHandler chat, PresenceHandler presence,
+                         AdminHandler admin, ReportHandler reports, AssistantHandler assistant, EntityHandler entities) {
         this.auth = auth;
         this.social = social;
         this.chat = chat;
@@ -25,6 +31,7 @@ public class RequestRouter {
         this.admin = admin;
         this.reports = reports;
         this.assistant = assistant;
+        this.entities = entities;
     }
 
     public ApiResponse handle(ApiRequest request) {
@@ -108,6 +115,20 @@ public class RequestRouter {
                 return reports == null ? unavailable(request) : reports.handle(request);
             case "ASSIST_DRAFT":
                 return assistant == null ? unavailable(request) : assistant.handle(request);
+            case "ENTITY_STATE":
+            case "ENTITY_SAVE":
+            case "ENTITY_MEMBER_SET":
+            case "ENTITY_DUTY_SET":
+            case "ENTITY_OPEN":
+            case "ENTITY_MESSAGES":
+            case "ENTITY_SEARCH":
+            case "ENTITY_SEND":
+            case "ENTITY_TRANSFER":
+            case "ENTITY_RESOLVE":
+            case "ENTITY_READ":
+            case "ENTITY_HIDE":
+            case "ENTITY_CLEAR":
+                return entities == null ? unavailable(request) : entities.handle(request);
             default:
                 return new ApiResponse(request.getRequestId(), false, null, "INVALID_REQUEST_TYPE", "Invalid request type: " + type);
         }

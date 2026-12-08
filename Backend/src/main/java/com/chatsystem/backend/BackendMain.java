@@ -17,6 +17,7 @@ import com.chatsystem.backend.handler.AdminHandler;
 import com.chatsystem.backend.handler.ReportHandler;
 import com.chatsystem.backend.handler.AssistantHandler;
 import com.chatsystem.backend.handler.ChatHandler;
+import com.chatsystem.backend.handler.EntityHandler;
 import com.chatsystem.backend.handler.PresenceHandler;
 import com.chatsystem.backend.handler.RequestRouter;
 import com.chatsystem.backend.handler.SocialHandler;
@@ -28,6 +29,9 @@ import com.chatsystem.backend.repository.ReportRepository;
 import com.chatsystem.backend.repository.StatisticsRepository;
 import com.chatsystem.backend.repository.ConversationRepository;
 import com.chatsystem.backend.repository.DeviceRepository;
+import com.chatsystem.backend.repository.EntityMessageRepository;
+import com.chatsystem.backend.repository.EntityRepository;
+import com.chatsystem.backend.repository.EntityThreadRepository;
 import com.chatsystem.backend.repository.GroupKeyRepository;
 import com.chatsystem.backend.repository.MessageRepository;
 import com.chatsystem.backend.repository.SocialRepository;
@@ -38,6 +42,7 @@ import com.chatsystem.backend.service.ReportService;
 import com.chatsystem.backend.service.AssistantService;
 import com.chatsystem.backend.service.ChatService;
 import com.chatsystem.backend.service.EmailService;
+import com.chatsystem.backend.service.EntityService;
 import com.chatsystem.backend.service.GroupService;
 import com.chatsystem.backend.service.PresenceService;
 import com.chatsystem.backend.service.ProfileService;
@@ -70,13 +75,19 @@ public class BackendMain {
         ChatService chatService = new ChatService(conversationRepository, messageRepository, sessionService, groupKeyRepository);
         GroupService groupService = new GroupService(conversationRepository, sessionService,
                 deviceRepository, groupKeyRepository, socialRepository);
+        EntityService entityService = new EntityService(connectionFactory, new EntityRepository(connectionFactory),
+                new EntityThreadRepository(connectionFactory), new EntityMessageRepository(connectionFactory),
+                sessionService, presenceService);
         AdminService adminService = new AdminService(new AdminRepository(connectionFactory), userRepository,
-                new StatisticsRepository(connectionFactory), sessionService);
-        ReportService reportService = new ReportService(new ReportRepository(connectionFactory), messageRepository, sessionService);
+                new StatisticsRepository(connectionFactory), sessionService, entityService);
+        ReportService reportService = new ReportService(new ReportRepository(connectionFactory), messageRepository,
+                sessionService, entityService);
         AssistantService assistantService = new AssistantService(sessionService);
         RequestRouter router = new RequestRouter(authHandler, new SocialHandler(socialService),
-                new ChatHandler(chatService, groupService, sessionService), new PresenceHandler(presenceService, sessionService),
-                new AdminHandler(adminService), new ReportHandler(reportService), new AssistantHandler(assistantService));
+                new ChatHandler(chatService, groupService, sessionService),
+                new PresenceHandler(presenceService, sessionService, entityService),
+                new AdminHandler(adminService), new ReportHandler(reportService), new AssistantHandler(assistantService),
+                new EntityHandler(entityService));
         ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule()).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         int port = Integer.parseInt(System.getenv().getOrDefault("CHAT_SERVER_PORT", "8080"));
         boolean tls = Boolean.parseBoolean(System.getenv("CHAT_SERVER_TLS"));

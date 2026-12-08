@@ -65,6 +65,24 @@ public class ConversationInfo {
     public String getEncryptionMode() {
         return encryptionMode;
     }
+    public long getId() {
+        return id;
+    }
+    public Long getEntityId() {
+        return entityId;
+    }
+    public Long getRequesterId() {
+        return requesterId;
+    }
+    public Long getAssignedResponderId() {
+        return assignedResponderId;
+    }
+    public Long getQueueOrder() {
+        return queueOrder;
+    }
+    public String getAssignmentStatus() {
+        return assignmentStatus;
+    }
     public Map<String, Object> toMap() {
         Map<String, Object> map = new java.util.HashMap<>();
         map.put("id", id);

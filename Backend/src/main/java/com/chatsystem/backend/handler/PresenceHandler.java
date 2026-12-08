@@ -6,14 +6,21 @@ import com.chatsystem.backend.protocol.ApiRequest;
 import com.chatsystem.backend.protocol.ApiResponse;
 import com.chatsystem.backend.service.PresenceService;
 import com.chatsystem.backend.service.SessionService;
+import com.chatsystem.backend.service.EntityService;
 
 public class PresenceHandler {
     private final PresenceService presence;
     private final SessionService sessions;
+    private final EntityService entities;
 
     public PresenceHandler(PresenceService presence, SessionService sessions) {
+        this(presence, sessions, null);
+    }
+
+    public PresenceHandler(PresenceService presence, SessionService sessions, EntityService entities) {
         this.presence = presence;
         this.sessions = sessions;
+        this.entities = entities;
     }
 
     public ApiResponse handle(ApiRequest request) {
@@ -26,6 +33,7 @@ public class PresenceHandler {
             String token = request.getToken();
             if ("PRESENCE_HEARTBEAT".equals(type)) {
                 presence.heartbeat(token);
+                if (entities != null) entities.onHeartbeat(token);
             } else {
                 if (sessions.requireUser(token) == null) {
                     throw new SecurityException("Invalid or expired session token.");
