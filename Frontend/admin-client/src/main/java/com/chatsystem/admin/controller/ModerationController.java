@@ -39,6 +39,8 @@ public final class ModerationController implements DisposableController {
     }
 
     @FXML private void initialize() {
+        com.chatsystem.shared.ui.DisplayDates.configure(fromDate);
+        com.chatsystem.shared.ui.DisplayDates.configure(toDate);
         caseList.setItems(results); caseList.setCellFactory(view -> new ModerationCaseCell(service, this::open));
         searchField.textProperty().addListener((obs, before, text) -> setQuery(text));
         reportedUsernameField.textProperty().addListener((obs, before, text) -> refresh());

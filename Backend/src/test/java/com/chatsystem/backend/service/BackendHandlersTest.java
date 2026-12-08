@@ -36,7 +36,8 @@ class BackendHandlersTest extends AccountServiceFixture {
         @Override public boolean isMember(long actor, long id) { return id == 10; }
     };
     private final ChatService chat = new ChatService(conversations, new MessageRepository(null) {
-        @Override public MessageInfo send(long actor, long id, String content) {
+        @Override public MessageInfo send(long actor, long id, String content) throws SQLException {
+            if (failure != null) throw failure;
             return new MessageInfo(90, id, actor, 42, content, Instant.EPOCH);
         }
         @Override public List<MessageInfo> findHistory(long actor, long id, int limit, Long before) { return List.of(); }
@@ -44,6 +45,13 @@ class BackendHandlersTest extends AccountServiceFixture {
     }, sessions);
     private final RequestRouter router = new RequestRouter(new AuthHandler(null, null), new SocialHandler(social),
             new ChatHandler(chat, new GroupService(conversations, sessions)), new PresenceHandler(presence, sessions));
+
+    @Test void restrictedRecipientHasSpecificSafeFeedback() {
+        failure = new SQLException("Recipient is restricted private database detail", "P2104");
+        ApiResponse response = call("MESSAGE_SEND", Map.of("conversationId", 10, "content", "hello"));
+        assertError("RECIPIENT_RESTRICTED", response);
+        assertEquals("This recipient is currently restricted and cannot receive messages.", response.getMessage());
+    }
 
     @Test void rejectsMalformedNumericIdsWithoutTruncationOrOverflow() {
         for (Object value : List.of(2.5, "2", -1, 0, new BigInteger("9223372036854775809"))) {

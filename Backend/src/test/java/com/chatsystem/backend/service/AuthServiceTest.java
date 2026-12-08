@@ -38,6 +38,17 @@ class AuthServiceTest extends AccountServiceFixture {
         assertEquals(1, logins);
     }
 
+    @Test void lockedNoticeRequiresCorrectPasswordAndUnlockRestoresLogin() throws Exception {
+        account = user(account.getPassword_Hash(), SystemRole.USER, UserStatus.LOCKED);
+        assertEquals("Invalid email or password.", assertThrows(IllegalArgumentException.class,
+                () -> auth.login(account.getEmail(), "wrong")).getMessage());
+        assertEquals("Your account is locked. Please contact an administrator for assistance.",
+                assertThrows(IllegalArgumentException.class, () -> auth.login(account.getEmail(), PASSWORD)).getMessage());
+        assertEquals(0, logins);
+        account = user(account.getPassword_Hash(), SystemRole.USER, UserStatus.ACTIVE);
+        assertNotNull(auth.login(account.getEmail(), PASSWORD).getToken());
+    }
+
     @Test void registrationHashesPasswordAndRejectsDuplicateEmail() throws Exception {
         var created = auth.register("New", "new@example.com", PASSWORD, PASSWORD, true);
         assertEquals(SystemRole.USER, created.getSystemRole());

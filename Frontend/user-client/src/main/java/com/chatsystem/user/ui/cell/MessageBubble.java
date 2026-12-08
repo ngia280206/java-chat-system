@@ -6,12 +6,10 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.function.Consumer;
 import java.util.function.LongFunction;
 
 public final class MessageBubble extends ListCell<Message> {
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
     private final LongFunction<String> entityName;
     private final long currentUserId;
     private final LongFunction<String> displayName;
@@ -71,7 +69,8 @@ public final class MessageBubble extends ListCell<Message> {
         text.setMinWidth(0);
         text.setMinHeight(Region.USE_PREF_SIZE);
         text.setMaxWidth(Double.MAX_VALUE);
-        Label time = new Label(TIME.format(message.getSentAt()));
+        Label time = new Label(com.chatsystem.shared.ui.DisplayDates.shortTimestamp(message.getSentAt(), ZoneId.systemDefault()));
+        time.setTooltip(new Tooltip(com.chatsystem.shared.ui.DisplayDates.timestamp(message.getSentAt(), ZoneId.systemDefault())));
         time.getStyleClass().add("message-time");
         time.setMinHeight(Region.USE_PREF_SIZE);
         VBox bubble = new VBox(4, sender, text, time);

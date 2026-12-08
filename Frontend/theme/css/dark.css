@@ -191,6 +191,22 @@
 .date-picker .arrow-button, .date-picker-popup .day-cell { -fx-background-color: -relay-soft; }
 .date-picker-popup .day-cell { -fx-text-fill: -relay-text; }
 .date-picker-popup .day-cell:hover, .date-picker-popup .selected { -fx-background-color: -relay-sent; -fx-text-fill: white; }
+/* One joined field: round only the outside edges, never the editor/button seam. */
+.date-picker { -fx-padding: 0; -fx-background-insets: 0; -fx-background-radius: 10; }
+.date-picker > .text-field {
+    -fx-background-insets: 0; -fx-background-radius: 10 0 0 10;
+    -fx-border-radius: 10 0 0 10; -fx-border-width: 1 0 1 1;
+}
+.date-picker > .arrow-button {
+    -fx-background-insets: 0; -fx-background-radius: 0 10 10 0;
+    -fx-border-radius: 0 10 10 0; -fx-border-color: -relay-line; -fx-border-width: 1 1 1 0;
+}
+.date-picker-popup .day-name-cell, .date-picker-popup .week-number-cell,
+.date-picker-popup .month-year-pane .label { -fx-text-fill: -relay-text; }
+.date-picker-popup .day-name-cell, .date-picker-popup .week-number-cell { -fx-background-color: -relay-panel; }
+.date-picker-popup .previous-month, .date-picker-popup .next-month { -fx-text-fill: -relay-muted; }
+.date-picker-popup .day-cell:disabled { -fx-opacity: 0.65; -fx-text-fill: -relay-muted; }
+.date-picker-popup .day-cell:selected, .date-picker-popup .day-cell:focused { -fx-background-color: -relay-sent; -fx-text-fill: white; }
 .scroll-pane, .scroll-pane > .viewport, .scroll-bar, .scroll-pane > .corner { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: #52555a; -fx-background-radius: 8; }
 

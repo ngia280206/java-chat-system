@@ -30,7 +30,7 @@ public final class UserDetailsController {
         historyList.setCellFactory(view -> new ListCell<>() {
             @Override protected void updateItem(LoginEvent event, boolean empty) {
                 super.updateItem(event, empty);
-                setText(empty || event == null ? null : event.loggedInAt() + " · " + event.device() + " · " + event.location());
+                setText(empty || event == null ? null : com.chatsystem.shared.ui.DisplayDates.utcTimestamp(event.loggedInAt()) + " · " + event.device() + " · " + event.location());
             }
         });
         friendsList.setPlaceholder(new Label("No friends to display"));
@@ -63,8 +63,8 @@ public final class UserDetailsController {
         initialsLabel.setText(com.chatsystem.admin.ui.cell.RowLayout.initials(user.getDisplayName()));
         usernameLabel.setText("@" + user.getUsername() + " · ID " + id);
         addressLabel.setText("Address · " + (user.getAddress().isBlank() ? "Not supplied" : user.getAddress()));
-        birthLabel.setText("Date of birth · " + Objects.toString(user.getDateOfBirth(), "Not supplied"));
-        genderLabel.setText("Gender · " + user.getGender()); createdLabel.setText("Joined " + user.getCreatedAt());
+        birthLabel.setText("Date of birth · " + (user.getDateOfBirth() == null ? "Not supplied" : com.chatsystem.shared.ui.DisplayDates.date(user.getDateOfBirth())));
+        genderLabel.setText("Gender · " + user.getGender()); createdLabel.setText("Joined " + com.chatsystem.shared.ui.DisplayDates.utcTimestamp(user.getCreatedAt()));
         statusLabel.setText(user.getStatus().name()); restrictButton.setText(user.getStatus() == UserStatus.LOCKED ? "Unlock user" : "Restrict user");
         boolean deleted = user.getStatus() == UserStatus.DELETED;
         editButton.setDisable(deleted); passwordButton.setDisable(deleted); deleteButton.setDisable(deleted); restrictButton.setDisable(deleted);
@@ -92,17 +92,39 @@ public final class UserDetailsController {
 
     private void confirmRestriction() {
         UserAccount user = service.getUser(id).orElse(null);
-        if (user == null || !confirm((user.getStatus() == UserStatus.LOCKED ? "Unlock " : "Restrict ") + user.getDisplayName() + "?")) return;
-        ServiceTasks.run(service, feedbackLabel, "Updating account…", () -> toggleRestriction(true), result -> {
+        if (user == null) return;
+        String reason = null;
+        if (user.getStatus() == UserStatus.LOCKED) {
+            if (!confirm("Unlock " + user.getDisplayName() + "?")) return;
+        } else {
+            var dialog = new TextInputDialog();
+            dialog.initOwner(restrictButton.getScene().getWindow());
+            dialog.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            dialog.setTitle("Restrict user");
+            dialog.setHeaderText("Restrict " + user.getDisplayName() + "?");
+            dialog.setContentText("Moderation decision (required):");
+            dialog.getDialogPane().getStylesheets().add(navigator.stylesheet());
+            var ok = dialog.getDialogPane().lookupButton(ButtonType.OK);
+            ok.disableProperty().bind(dialog.getEditor().textProperty().isEmpty()
+                    .or(javafx.beans.binding.Bindings.createBooleanBinding(
+                            () -> dialog.getEditor().getText().isBlank(), dialog.getEditor().textProperty())));
+            var entered = dialog.showAndWait();
+            if (entered.isEmpty()) return;
+            reason = entered.get();
+        }
+        String decision = reason;
+        ServiceTasks.run(service, feedbackLabel, "Updating account...", () -> toggleRestriction(true, decision), result -> {
             render(); feedbackLabel.setText(result.isSuccess() ? "Account updated" : result.errors().get(0).message());
         });
     }
 
-    public ValidationResult<Void> toggleRestriction(boolean confirmed) {
+    public ValidationResult<Void> toggleRestriction(boolean confirmed) { return toggleRestriction(confirmed, null); }
+
+    public ValidationResult<Void> toggleRestriction(boolean confirmed, String reason) {
         if (!confirmed) return ValidationResult.failure(List.of(ValidationError.global("Confirmation required")));
         UserAccount user = service.getUser(id).orElse(null);
         if (user == null) return ValidationResult.failure(List.of(ValidationError.global("User is unavailable")));
-        var result = user.getStatus() == UserStatus.LOCKED ? service.unlockUser(id) : service.lockUser(id);
+        var result = user.getStatus() == UserStatus.LOCKED ? service.unlockUser(id) : service.lockUser(id, reason);
         if (!(service instanceof RemoteService)) render();
         return result;
     }

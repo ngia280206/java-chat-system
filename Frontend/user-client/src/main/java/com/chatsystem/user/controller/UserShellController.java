@@ -92,7 +92,7 @@ public final class UserShellController {
         refreshingIdentity = true;
         try {
             var service = navigator.entities();
-            var choices = new java.util.ArrayList<Identity>(); choices.add(new Identity(0, "Personal identity"));
+            var choices = new java.util.ArrayList<Identity>(); choices.add(new Identity(0, "Personnel"));
             entityDutyBox.getChildren().clear();
             for (var entity : service.getEntities()) if (service.represents(entity.getId())) {
                 choices.add(new Identity(entity.getId(), entity.getAccount().getDisplayName()));

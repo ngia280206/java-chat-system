@@ -29,6 +29,16 @@ class InMemoryAuthServiceTest {
         session = auth.getSession();
     }
 
+    @Test void lockedNoticeRequiresValidCredentialsAndDoesNotPublishSession() {
+        var user = store.getUsers().get(0); user.setStatus(UserStatus.LOCKED);
+        assertEquals("Email or password is incorrect", auth.login(user.getEmail(), "wrong", false).errors().get(0).message());
+        assertEquals("Your account is locked. Please contact an administrator for assistance.",
+                auth.login(user.getEmail(), MockFixtures.DEMO_PASSWORD, false).errors().get(0).message());
+        assertFalse(session.isAuthenticated());
+        user.setStatus(UserStatus.ACTIVE);
+        assertTrue(auth.login(user.getEmail(), MockFixtures.DEMO_PASSWORD, false).isSuccess());
+    }
+
     @Test
     void successfulLoginPublishesSharedIdentityAndHistoryThroughReadOnlySession() {
         List<Boolean> changes = new ArrayList<>();

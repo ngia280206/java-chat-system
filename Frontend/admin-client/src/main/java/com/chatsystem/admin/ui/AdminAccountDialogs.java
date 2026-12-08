@@ -30,6 +30,7 @@ public final class AdminAccountDialogs {
         TextField email = new TextField(creating ? "" : user.getEmail());
         TextField address = new TextField(creating ? "" : user.getAddress());
         DatePicker dob = new DatePicker(creating ? null : user.getDateOfBirth());
+        com.chatsystem.shared.ui.DisplayDates.configure(dob);
         PasswordField initialPassword = new PasswordField();
         ChoiceBox<String> gender = new ChoiceBox<>();
         gender.getItems().setAll("Not specified", "Male", "Female", "Other");

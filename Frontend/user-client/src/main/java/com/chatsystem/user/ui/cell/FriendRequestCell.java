@@ -38,7 +38,7 @@ public final class FriendRequestCell extends ListCell<FriendRequest> {
             setGraphic(null);
             return;
         }
-        HBox label = CellLayout.identity(displayName.apply(request), "Requested " + request.getCreatedAt().toString().substring(0,10));
+        HBox label = CellLayout.identity(displayName.apply(request), "Requested " + com.chatsystem.shared.ui.DisplayDates.utcDate(request.getCreatedAt()));
         HBox.setHgrow(label, Priority.ALWAYS);
         HBox row = new HBox(10, label, action(primaryText, () -> primary.accept(request)));
         if (secondary != null) {

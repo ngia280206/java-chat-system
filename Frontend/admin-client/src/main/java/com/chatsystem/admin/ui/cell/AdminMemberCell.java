@@ -15,7 +15,7 @@ public final class AdminMemberCell extends ListCell<ConversationMember> {
         HBox row=new HBox(12,
                 RowLayout.field(service.getUser(member.getUserId()).map(UserAccount::getDisplayName).orElse("Unknown member"),350,"list-title"),
                 RowLayout.field(member.getRole().name(),150,"pill"),
-                RowLayout.field(member.getJoinedAt().toString().substring(0,10),240,"body-text"));
+                RowLayout.field(com.chatsystem.shared.ui.DisplayDates.utcDate(member.getJoinedAt()),240,"body-text"));
         row.getStyleClass().add("list-row");setGraphic(row);
     }
 }

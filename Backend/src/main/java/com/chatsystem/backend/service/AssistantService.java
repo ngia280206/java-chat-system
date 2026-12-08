@@ -46,6 +46,12 @@ public class AssistantService {
             case "SUGGEST" -> "Suggest a concise chat message based only on the user's draft or request, in the same language. Return only the suggested draft.";
             default -> throw new IllegalArgumentException("Choose REWRITE or SUGGEST.");
         };
+        instruction += " Return chat-ready plain text on a single line for a single-line chat composer."
+                + " Do not use Markdown headings, bullets, code fences, or emphasis markup unless those characters"
+                + " are explicitly intended as part of the requested message."
+                + " Express lists and multiple ideas in readable sentences on the same line."
+                + " Preserve meaningful punctuation and explicitly requested literal characters."
+                + " Do not add explanations, labels, or quotation marks around the draft.";
         if (url == null || url.isBlank() || apiKey == null || apiKey.isBlank() || model == null || model.isBlank()) {
             throw new IOException("Dịch vụ trợ lý chưa được cấu hình.");
         }

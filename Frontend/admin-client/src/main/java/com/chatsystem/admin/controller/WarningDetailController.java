@@ -36,6 +36,7 @@ public final class WarningDetailController implements DisposableController {
         dismissButton.setOnAction(event -> confirm(Decision.DISMISS));
         warnButton.setOnAction(event -> confirm(Decision.WARN));
         suspendButton.setOnAction(event -> confirm(Decision.SUSPEND));
+        notesArea.textProperty().addListener((o, old, value) -> updateSuspensionValidation());
     }
 
     public void present(long id) {
@@ -53,7 +54,7 @@ public final class WarningDetailController implements DisposableController {
     public String messageText() {
         if (report == null) return "";
         return service.getMessage(report.getMessageId()).map(message -> message.isReadable() ? message.getContent()
-                : "Encrypted message · sender #" + message.getSenderId() + " · " + message.getSentAt())
+                : "Encrypted message · sender #" + message.getSenderId() + " · " + com.chatsystem.shared.ui.DisplayDates.utcTimestamp(message.getSentAt()))
                 .orElse("Reported message is unavailable");
     }
 
@@ -112,6 +113,16 @@ public final class WarningDetailController implements DisposableController {
             if (action == null || action.isBlank()) notesArea.setText(report.getReviewNotes());
             else notesArea.setText(action + " · " + report.getReviewNotes());
         }
+        updateSuspensionValidation();
+    }
+
+    private void updateSuspensionValidation() {
+        boolean pending = report != null && report.getStatus() == ReportStatus.PENDING && !unavailable;
+        boolean missing = notesArea.getText() == null || notesArea.getText().isBlank();
+        suspendButton.setDisable(!pending || missing);
+        suspendButton.setOpacity(suspendButton.isDisabled() ? 0.45 : 1.0);
+        validationLabel.setText(pending && missing ? "Enter a moderation decision before suspending this account." : "");
+        validationLabel.setStyle("-fx-text-fill: #ff7b86;");
     }
 
     private void setActionsDisabled(boolean disabled) {

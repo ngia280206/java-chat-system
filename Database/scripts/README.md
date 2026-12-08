@@ -122,3 +122,13 @@ V2-19 đã được kiểm tra trên PostgreSQL 19.0 riêng. Cả hai đường 
 Thư mục `tests` để kiểm tra trên database phát triển. Các file SQL test rollback các dòng test, sequence có thể tăng. Test Node tùy chọn cần `npm install`, các biến PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE và database tên kết thúc `_test`/`_validation`; `npm test` giữ fixture đã commit để kiểm tra cạnh tranh. Không cần Node để sử dụng database.
 
 Mục tiêu PostgreSQL 16+. Kết quả phía trên được kiểm tra trên các phiên bản đã ghi rõ.
+
+## Account restriction decision migration (V2-10)
+
+For an existing deployment, run `UPDATE_EXISTING_DATABASE.sql` before starting the updated backend.
+For an installation already current through migration 19, `20_account_restriction_decisions.sql`
+can also be run alone inside a transaction. Fresh psql and standalone pgAdmin installers include it.
+It adds `account_restriction_actions` with the administrator, target, written reason and database timestamp.
+Direct restrictions do not create spam reports. The legacy three-argument function permits unlocking,
+but rejects restrictions without a reason. The updated backend calls the four-argument function.
+The migration also preserves database send enforcement and returns a dedicated restricted-recipient outcome.

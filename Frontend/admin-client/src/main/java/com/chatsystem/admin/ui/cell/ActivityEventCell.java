@@ -8,6 +8,6 @@ public final class ActivityEventCell extends ListCell<ActivityEvent> {
         super.updateItem(event,empty);setText(null);
         setGraphic(empty||event==null?null:RowLayout.identity(
                 event.type().name().toLowerCase().replace('_',' '),
-                event.occurredAt().toString().replace('T',' ').replace("Z",""),260));
+                com.chatsystem.shared.ui.DisplayDates.utcTimestamp(event.occurredAt()),260));
     }
 }

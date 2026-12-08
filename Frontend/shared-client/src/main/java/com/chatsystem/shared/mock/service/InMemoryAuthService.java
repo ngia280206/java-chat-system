@@ -39,7 +39,8 @@ public final class InMemoryAuthService implements AuthService {
         if (user == null || !store.matchesMockPassword(user.getId(), password)) {
             return globalFailure("Email or password is incorrect");
         }
-        if (user.getStatus() != UserStatus.ACTIVE) return globalFailure("This account is locked or unavailable");
+        if (user.getStatus() == UserStatus.LOCKED) return globalFailure("Your account is locked. Please contact an administrator for assistance.");
+        if (user.getStatus() != UserStatus.ACTIVE) return globalFailure("Email or password is incorrect");
         store.recordMockLogin(user.getId());
         remembered.set(rememberEmail ? user.getEmail() : "");
         current.set(user);

@@ -117,11 +117,16 @@ public class AdminRepository {
     }
 
     public void setLocked(long adminId, long userId, boolean locked) throws SQLException {
+        setLocked(adminId, userId, locked, null);
+    }
+
+    public void setLocked(long adminId, long userId, boolean locked, String reason) throws SQLException {
         try (Connection connection = connectionFactory.getConnection();
-             PreparedStatement statement = connection.prepareStatement("SELECT chat.set_account_locked(?, ?, ?)")) {
+             PreparedStatement statement = connection.prepareStatement("SELECT chat.set_account_locked(?, ?, ?, ?)")) {
             statement.setLong(1, adminId);
             statement.setLong(2, userId);
             statement.setBoolean(3, locked);
+            statement.setString(4, reason);
             statement.execute();
         }
     }

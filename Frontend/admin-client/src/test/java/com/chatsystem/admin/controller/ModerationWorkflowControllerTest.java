@@ -12,6 +12,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ModerationWorkflowControllerTest extends JavaFxTestSupport {
+    @Test void suspendRequiresTrimmedDecisionAndPendingReport() throws Exception {
+        onFx(() -> { var context=TestContexts.create(); var navigator=new AdminNavigator(new Stage(),context);
+            var loaded=new FxmlViewLoader(context,navigator).load("/fxml/views/warning-detail.fxml");
+            var controller=(WarningDetailController)loaded.controller(); controller.present(501);
+            var notes=(TextArea)loaded.root().lookup("#notesArea");
+            var suspend=(Button)loaded.root().lookup("#suspendButton");
+            var validation=(Label)loaded.root().lookup("#validationLabel");
+            assertTrue(suspend.isDisabled()); assertTrue(validation.getText().contains("moderation decision"));
+            notes.setText("   "); assertTrue(suspend.isDisabled());
+            notes.setText("Repeated abuse"); assertFalse(suspend.isDisabled());
+            assertFalse(controller.decide(WarningDetailController.Decision.SUSPEND, notes.getText(), false).isSuccess());
+            assertEquals(ReportStatus.PENDING,controller.report().getStatus());
+            context.admin().dismissReport(501,"resolved"); assertTrue(suspend.isDisabled());
+            return null; });
+    }
+
     @Test void queueSearchFilterSortAndTypedDetailUseLiveReports() throws Exception {
         onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var stage=new Stage(); try {
             var navigator=new AdminNavigator(stage,context); navigator.start();

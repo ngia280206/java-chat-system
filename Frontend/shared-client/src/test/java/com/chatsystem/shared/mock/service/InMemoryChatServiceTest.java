@@ -2,6 +2,7 @@ package com.chatsystem.shared.mock.service;
 
 import com.chatsystem.shared.mock.*;
 import com.chatsystem.shared.model.*;
+import com.chatsystem.shared.model.status.UserStatus;
 import com.chatsystem.shared.model.status.*;
 import com.chatsystem.shared.service.ChatService;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,18 @@ class InMemoryChatServiceTest {
         auth = new InMemoryAuthService(store);
         chat = new InMemoryChatService(store, auth.getSession());
         login(auth, 1);
+    }
+
+    @Test void restrictedRecipientRejectsDeliveryWithClearFeedbackAndUnlockRestoresSend() {
+        var peer = store.getUsers().stream().filter(u -> u.getId() == 2).findFirst().orElseThrow();
+        int count = chat.getMessages(10).size();
+        peer.setStatus(UserStatus.LOCKED);
+        var denied = chat.sendMessage(10, "hello");
+        assertFalse(denied.isSuccess());
+        assertEquals("This recipient is currently restricted and cannot receive messages.", denied.errors().get(0).message());
+        assertEquals(count, chat.getMessages(10).size());
+        peer.setStatus(UserStatus.ACTIVE);
+        assertTrue(chat.sendMessage(10, "hello").isSuccess());
     }
 
     @Test void sendingUpdatesHeldMessagesPreviewOrderAndOtherMembersUnread() {

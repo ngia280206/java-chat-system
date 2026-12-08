@@ -122,7 +122,7 @@ class EntityWorkflowTest {
         assertEquals(2, conversation.getAssignedResponderId());
 
         try (var accounts = new InMemoryAdminService(store)) {
-            assertTrue(accounts.lockUser(2).isSuccess());
+            assertTrue(accounts.lockUser(2, "Account review").isSuccess());
             assertEquals(4, conversation.getAssignedResponderId());
             assertTrue(firstHistory.isEmpty());
             assertEquals(message.getId(), secondChat.getMessages(id).get(0).getId());

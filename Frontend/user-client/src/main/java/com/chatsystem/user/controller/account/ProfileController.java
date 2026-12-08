@@ -43,11 +43,12 @@ public final class ProfileController {
         usernameField.setText(u.getUsername());
         bioField.setText(u.getBio());
         addressField.setText(u.getAddress());
+        com.chatsystem.shared.ui.DisplayDates.configure(birthPicker);
         birthPicker.setValue(u.getDateOfBirth());
         genderChoice.getItems().setAll("Not specified", "Male", "Female", "Other");
         genderChoice.setValue(u.getGender());
         profileEmailLabel.setText(u.getEmail());
-        memberSinceLabel.setText(u.getCreatedAt().toString());
+        memberSinceLabel.setText(com.chatsystem.shared.ui.DisplayDates.utcTimestamp(u.getCreatedAt()));
         accountStatusLabel.setText(u.getStatus().toString());
         profileDisplayNameLabel.setText(u.getDisplayName());
         profileUsernameLabel.setText("@" + u.getUsername());

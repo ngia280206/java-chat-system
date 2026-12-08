@@ -87,7 +87,7 @@ public final class DashboardController implements DisposableController {
         if(activityTrend==null) return;
         var series=new XYChart.Series<String,Number>();
         service.getActivityTrend().forEach(day -> series.getData().add(
-                new XYChart.Data<>(day.date().toString().substring(5),day.messages()+day.appOpens())));
+                new XYChart.Data<>(com.chatsystem.shared.ui.DisplayDates.date(day.date()),day.messages()+day.appOpens())));
         activityTrend.getData().setAll(List.of(series));
     }
 

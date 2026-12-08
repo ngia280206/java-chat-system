@@ -17,6 +17,11 @@ class InMemoryAdminServiceTest {
 
     @BeforeEach void setUp() { store = MockFixtures.createStore(); admin = new InMemoryAdminService(store); }
 
+    @Test void directRestrictionWithoutDecisionIsRejected() {
+        assertFalse(admin.lockUser(2).isSuccess());
+        assertEquals(UserStatus.ACTIVE, admin.getUser(2).orElseThrow().getStatus());
+    }
+
     @Test void reviewAndDismissResolveQueueWithoutChangingAccountStatus() {
         SpamReport pending = admin.getReport(501).orElseThrow();
         assertTrue(admin.reviewReport(501, "Context reviewed").isSuccess());
@@ -72,7 +77,7 @@ class InMemoryAdminServiceTest {
         UserAccount user = admin.getUser(2).orElseThrow();
         assertEquals(24, admin.getMetrics().totalUsers());
         assertEquals(22, admin.getMetrics().activeUsers());
-        assertTrue(admin.lockUser(2).isSuccess());
+        assertTrue(admin.lockUser(2, "Account review").isSuccess());
         assertSame(user, admin.getUser(2).orElseThrow());
         assertEquals(UserStatus.LOCKED, user.getStatus());
         assertEquals(21, admin.getMetrics().activeUsers());

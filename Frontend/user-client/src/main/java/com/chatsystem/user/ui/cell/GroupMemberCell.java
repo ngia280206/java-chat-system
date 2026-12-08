@@ -20,7 +20,7 @@ public final class GroupMemberCell extends ListCell<ConversationMember> {
     @Override protected void updateItem(ConversationMember member, boolean empty) {
         super.updateItem(member, empty);
         if(empty||member==null){setText(null);setGraphic(null);return;}
-        HBox identity=CellLayout.identity(displayName.apply(member.getUserId()),"Joined "+member.getJoinedAt().toString().substring(0,10));
+        HBox identity=CellLayout.identity(displayName.apply(member.getUserId()),"Joined "+com.chatsystem.shared.ui.DisplayDates.utcDate(member.getJoinedAt()));
         ((VBox) identity.getChildren().get(1)).getChildren().get(0).getStyleClass().add("group-member-name"); identity.setMinWidth(0);
         HBox.setHgrow(identity,Priority.ALWAYS); HBox row=new HBox(8,identity);
         if(canManage.getAsBoolean()){

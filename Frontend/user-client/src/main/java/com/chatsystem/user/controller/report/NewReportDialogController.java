@@ -15,7 +15,6 @@ import javafx.scene.control.*;
 import javafx.util.StringConverter;
 
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,8 +22,6 @@ import java.util.Map;
 import java.util.Set;
 
 public final class NewReportDialogController {
-    private static final DateTimeFormatter MESSAGE_TIME = DateTimeFormatter.ofPattern("dd/MM HH:mm")
-            .withZone(ZoneId.systemDefault());
 
     private final ReportService reports;
     private final ChatService chat;
@@ -130,7 +127,7 @@ public final class NewReportDialogController {
                 .orElse("Account #" + message.getSenderId());
         String preview = message.isReadable() ? message.getContent().replaceAll("\\s+", " ").strip() : "Encrypted message";
         if (preview.length() > 80) preview = preview.substring(0, 80) + "…";
-        return title + " · " + sender + " · " + MESSAGE_TIME.format(message.getSentAt()) + " — " + preview;
+        return title + " · " + sender + " · " + com.chatsystem.shared.ui.DisplayDates.shortTimestamp(message.getSentAt(), ZoneId.systemDefault()) + " — " + preview;
     }
 
     @FXML

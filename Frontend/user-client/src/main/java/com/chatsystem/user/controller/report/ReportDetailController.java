@@ -25,7 +25,7 @@ public final class ReportDetailController {
             reportStatusLabel.textProperty().bind(report.statusProperty().asString());
             reportTargetLabel.setText("@" + report.getReportedUsername() + " · account #" + report.getReportedUserId() + " · message #" + report.getMessageId());
             reportProgressLabel.setText(report.getStatus() == ReportStatus.PENDING ? "Awaiting moderation" : report.getAction());
-            reportTimelineLabel.setText("Submitted " + report.getCreatedAt()
+            reportTimelineLabel.setText("Submitted " + com.chatsystem.shared.ui.DisplayDates.utcTimestamp(report.getCreatedAt())
                     + (report.getStatus() == ReportStatus.PENDING ? "" : "\n" + report.getReviewNotes()));
         });
     }

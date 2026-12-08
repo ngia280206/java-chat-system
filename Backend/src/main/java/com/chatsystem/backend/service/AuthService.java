@@ -74,13 +74,17 @@ public class AuthService {
     public LoginResult login(String email, String password, boolean adminRequired) throws SQLException {
         if (email == null || password == null || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw new IllegalArgumentException("Invalid email or password.");
         UserAccount user = userRepository.findByEmail(email.strip().toLowerCase(java.util.Locale.ROOT));
-        if (user == null || user.getStatus() != UserStatus.ACTIVE) {
+        if (user == null) {
             throw new IllegalArgumentException("Invalid email or password.");
         }
         BCrypt.Result result = BCrypt.verifyer().verify(password.toCharArray(), user.getPassword_Hash());
         if (!result.verified) {
             throw new IllegalArgumentException("Invalid email or password.");
         }
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new IllegalArgumentException("Your account is locked. Please contact an administrator for assistance.");
+        }
+        if (user.getStatus() != UserStatus.ACTIVE) throw new IllegalArgumentException("Invalid email or password.");
         if (adminRequired && user.getSystemRole() != SystemRole.ADMIN) {
             throw new SecurityException("Administrator access is required.");
         }

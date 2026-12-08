@@ -252,7 +252,8 @@ public final class InMemoryAdminService implements AdminService, AutoCloseable {
     }
 
     @Override
-    public ValidationResult<Void> lockUser(long userId) {
+    public ValidationResult<Void> lockUser(long userId, String reason) {
+        if (!validNotes(reason)) return failure("Enter a moderation decision before restricting this account.");
         return changeStatus(userId, UserStatus.ACTIVE, UserStatus.LOCKED);
     }
 

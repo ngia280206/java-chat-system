@@ -229,6 +229,12 @@ BEGIN
         WHERE conversation_id = NEW.conversation_id AND user_id <> NEW.sender_id;
         IF v_peer IS NULL THEN RAISE EXCEPTION 'Direct conversation is incomplete' USING ERRCODE = '23514'; END IF;
         PERFORM chat.lock_user_pair(NEW.sender_id, v_peer);
+        -- Membership is checked before revealing a recipient's permitted availability state.
+        IF EXISTS (SELECT 1 FROM chat.conversation_members WHERE conversation_id = NEW.conversation_id
+                AND user_id = NEW.sender_id AND left_at IS NULL)
+           AND EXISTS (SELECT 1 FROM chat.users WHERE user_id = v_peer AND status = 'LOCKED') THEN
+            RAISE EXCEPTION 'Recipient is restricted' USING ERRCODE = 'P2104';
+        END IF;
         PERFORM chat.require_active_user(LEAST(NEW.sender_id, v_peer));
         PERFORM chat.require_active_user(GREATEST(NEW.sender_id, v_peer));
         IF chat.pair_is_blocked(NEW.sender_id, v_peer) THEN
