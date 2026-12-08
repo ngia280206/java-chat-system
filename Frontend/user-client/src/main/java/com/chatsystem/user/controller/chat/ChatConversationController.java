@@ -37,14 +37,21 @@ public abstract class ChatConversationController {
             if (entity && service.find(conversation.getEntityId()) != null) entityAvatar.getChildren().add(
                     com.chatsystem.shared.ui.AccountAvatar.create(service.find(conversation.getEntityId()).getAccount()));
         }
+        boolean canReply = entity && service.canReply(conversation);
         if (entity) {
+            String guidance = "";
+            if (!canReply) {
+                guidance = " · Read-only";
+            } else if ("RESOLVED".equals(conversation.getAssignmentStatus())) {
+                guidance = " · Send a message to reopen";
+            }
             presenceLabel.textProperty().unbind();
             presenceLabel.setText((service.isEntityAvailable(conversation.getEntityId()) ? "Available" : "No responders available")
                     + " · " + conversation.getAssignmentStatus() + " · Assigned: " + service.userName(conversation.getAssignedResponderId())
-                    + (service.canReply(conversation) ? "" : " · Read-only (resolved or disabled)"));
+                    + guidance);
         }
         boolean revoked = conversationId != 0 && service.isAvailable() && conversation == null;
-        messageField.setDisable(revoked || entity && !service.canReply(conversation));
+        messageField.setDisable(revoked || entity && !canReply);
         if (revoked) { messageField.clear(); if (presenceLabel != null) { presenceLabel.textProperty().unbind(); presenceLabel.setText("Conversation is no longer available in this identity"); } }
     }
     @FXML private void transfer() {
@@ -60,6 +67,7 @@ public abstract class ChatConversationController {
     @FXML private ListView<Message> messageList;
     @FXML private ListView<Conversation> conversationList;
     @FXML private TextField messageField;
+    @FXML private Button sendButton;
     @FXML protected Label feedbackLabel;
     @FXML private TextField conversationSearchField;
     private javafx.collections.transformation.FilteredList<Conversation> filteredConversations;
@@ -94,6 +102,7 @@ public abstract class ChatConversationController {
     }
 
     @FXML private void initialize() {
+        sendButton.disableProperty().bind(messageField.disableProperty());
         messageList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         messageList.setCellFactory(ignored -> new MessageBubble(session.getCurrentUser().getId(), this::displayName, this::requestHide,
                 message -> assistant(), id -> directory.apply(id).orElse(null), this::reportMessage,

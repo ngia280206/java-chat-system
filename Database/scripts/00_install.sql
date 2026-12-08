@@ -17,4 +17,5 @@ BEGIN;
 \ir 14_views.sql
 \ir 15_sync_data_permissions.sql
 \ir 18_conversation_description.sql
+\ir 19_organizational_entities.sql
 COMMIT;

@@ -84,7 +84,7 @@ Do not wrap or replace remote chat with a competing entity chat stack. Productio
 
 Assignment lives entirely in the mock entity service. Run shared-store mutations on the JavaFX application thread so observable updates and assignment commands are serialized; no worker scheduler is needed.
 
-1. Opening a conversation creates a queued record. Reopening the same requester/entity pair returns its existing unresolved conversation. Resolved conversations remain in history; a subsequent contact creates a new conversation.
+1. First contact creates a queued record. Quick Connect returns the existing conversation for the requester and entity, including a resolved conversation. A new message from the requester reopens it at the back of the queue.
 2. Process pending conversations in stable FIFO enqueue order. An entity without eligible responders does not block assignment for other entities.
 3. Eligible responders are authorized, active personal users, online in the demo, and on duty for that enabled entity.
 4. Choose the eligible responder with the fewest currently assigned unresolved entity conversations across entities. Break ties by personal user ID. There is no capacity ceiling in this demo.
@@ -92,7 +92,7 @@ Assignment lives entirely in the mock entity service. Run shared-store mutations
 
 Online presence is shared account state derived by the demo coordinator from open authenticated user windows, rather than trusting seeded fixture presence. Closing/signing out the last window for a user makes them offline; multiple windows for the same user are counted. Signing in does not implicitly turn duty on. Going offline/off duty prevents new assignments but does not silently transfer an existing conversation.
 
-Transfer offers another eligible responder in the same entity. The assigned responder selects a target; the service revalidates eligibility and changes assignment atomically before notifying views. A failed transfer leaves the current assignment untouched. Resolution marks the conversation read-only, releases its active-load contribution, and preserves history.
+Transfer offers another eligible responder in the same entity. The assigned responder selects a target; the service revalidates eligibility and changes assignment atomically before notifying views. A failed transfer leaves the current assignment untouched. Resolution releases its active-load contribution and preserves history. The requester's next valid message clears the prior assignment and queues the same conversation for reassignment.
 
 Removing an assigned responder from entity membership requeues their unresolved conversations at the tail in their previous queue order. Disabling an entity hides it from discovery, rejects new messages/assignments/transfers, and keeps existing history and assignments. Re-enabling resumes queued assignment. A member removed while viewing an entity falls back to personal scope. An inactive personal account cannot act through an entity.
 
@@ -104,7 +104,7 @@ Quick Connect: the existing composer `+` opens a searchable popup listing enable
 
 Identity: add a compact selector to the current shell showing personal identity and represented enabled entities. Provide a per-entity on/off duty control. Switching identity reuses the same conversation list and chat route, clears the old selection/composer, and does not change any other window's state.
 
-Entity chat: extend the existing header with entity avatar/name, availability, assignment status and actual assigned responder. Show transfer and resolve only to the current assigned responder in entity scope. Existing composer, bubbles, navigation, search and history remain. Queued customers may send; resolved or disabled conversations show a clear read-only state. Service checks remain authoritative when a visible control becomes stale.
+Entity chat: extend the existing header with entity avatar/name, availability, assignment status and actual assigned responder. Show transfer and resolve only to the current assigned responder in entity scope. Existing composer, bubbles, navigation, search and history remain. Requesters can send to queued conversations or send to reopen a resolved conversation. Disabled entities and the responder's view of a resolved conversation display a read-only state. Service checks remain authoritative when a visible control becomes stale.
 
 ## Isolated demo composition
 
@@ -125,7 +125,7 @@ Future integration supplies an `EntityService` adapter and compatible extensions
 | List/search entities and represented memberships | Filter by server-authorized discovery/access; return availability, enabled state and profile/avatar |
 | Create/update/enable entity | Admin authorization, identifier uniqueness, avatar upload/reference |
 | Add/remove responders; update duty | Validate personal users, expose membership/presence, handle current assignments |
-| Open entity conversation | Idempotent unresolved lookup or create, durable FIFO enqueue and assignment |
+| Open entity conversation | Idempotent lookup by requester and entity, including resolved history, or create on first contact |
 | List/load/search/send entity conversation | Enforce identity scope and access; preserve actual author and on-behalf-of account |
 | Transfer/resolve | Atomic authorization and assignment checks; stable conversation ID/history; reject stale requests |
 | Subscription/sync events | Entity edits, membership/duty/presence, availability, assignment, messages and resolution |
