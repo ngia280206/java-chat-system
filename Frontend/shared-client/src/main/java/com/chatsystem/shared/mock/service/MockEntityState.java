@@ -46,6 +46,9 @@ public final class MockEntityState {
         conversation.updateAssignment(target, status, queueOrder);
         store.assignMockResponder(conversation, target);
     }
+    void requeue(Conversation conversation) {
+        assign(conversation, 0, "QUEUED", nextOrder());
+    }
     void changed() {
         if (dispatching) return;
         dispatching = true;
@@ -61,7 +64,7 @@ public final class MockEntityState {
                     .sorted(Comparator.comparingLong(Conversation::getQueueOrder).thenComparingLong(Conversation::getId))
                     .toList();
             for (var conversation : invalidAssignments) {
-                assign(conversation, 0, "QUEUED", nextOrder());
+                requeue(conversation);
             }
             var queued = store.getConversations().stream().filter(c -> "QUEUED".equals(c.getAssignmentStatus()))
                     .sorted(Comparator.comparingLong(Conversation::getQueueOrder).thenComparingLong(Conversation::getId)).toList();

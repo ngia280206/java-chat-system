@@ -15,6 +15,7 @@ import com.chatsystem.shared.network.ApiClient;
 import com.chatsystem.shared.network.ClientSyncService;
 import com.chatsystem.shared.remote.RemoteSocialService;
 import com.chatsystem.shared.remote.RemoteChatService;
+import com.chatsystem.shared.remote.RemoteEntityService;
 import com.chatsystem.shared.remote.RemoteGroupService;
 import com.chatsystem.shared.remote.RemoteAuthService;
 import com.chatsystem.shared.remote.RemoteProfileService;
@@ -64,8 +65,12 @@ public final class UserApplicationContext implements AutoCloseable {
         profiles = new RemoteProfileService(client, remoteAuth::getToken, session::getCurrentUser);
         var remoteSocial = new RemoteSocialService(client, remoteAuth::getToken, com.chatsystem.shared.ui.AccountTasks::publish);
         devices = new RemoteDevices(new DeviceKeyStore(), this::confirmDevice);
+        java.util.function.LongSupplier userId = () -> session.getCurrentUser() == null ? 0 : session.getCurrentUser().getId();
+        var remoteEntities = new RemoteEntityService(client, remoteAuth::getToken, AccountTasks::publish, userId, remoteSocial);
+        remoteEntities.onUnauthorized(remoteAuth::expireSession);
+        entities = remoteEntities;
         var remoteChat = new RemoteChatService(client, remoteAuth::getToken, remoteSocial,
-                com.chatsystem.shared.ui.AccountTasks::publish, () -> session.getCurrentUser() == null ? 0 : session.getCurrentUser().getId(), devices);
+                AccountTasks::publish, userId, devices, remoteEntities);
         var remoteGroups = new RemoteGroupService(client, remoteAuth::getToken, com.chatsystem.shared.ui.AccountTasks::publish, remoteSocial, remoteChat);
         social = remoteSocial; chat = remoteChat; groups = remoteGroups;
         settings = new InMemorySettingsService(store, session);
@@ -82,7 +87,7 @@ public final class UserApplicationContext implements AutoCloseable {
             if (closed) return;
             dismissDeviceWarning();
             devices.clear();
-            if (before != null) remoteReports.clear();
+            if (before != null) { remoteReports.clear(); remoteEntities.clear(); }
             if (user == null) sync.stop();
             else {
                 String token = remoteAuth.getToken();
@@ -172,7 +177,7 @@ public final class UserApplicationContext implements AutoCloseable {
     @Override public void close() {
         if (closed) return;
         closed = true;
-        if (entities.isAvailable()) auth.logout();
+        if (entities instanceof InMemoryEntityService) auth.logout();
         entities.close();
         if (chat instanceof InMemoryChatService local) local.close();
         dismissDeviceWarning();

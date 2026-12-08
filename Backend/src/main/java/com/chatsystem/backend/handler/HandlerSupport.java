@@ -200,6 +200,9 @@ final class HandlerSupport {
                 return new ApiResponse(requestId, false, null, "CONFLICT", "Phiên bản khóa nhóm đã thay đổi. Hãy tải lại nhóm.");
             }
             if ("23505".equals(state)) {
+                if ("ENTITY_SAVE".equals(requestType)) {
+                    return new ApiResponse(requestId, false, null, "CONFLICT", "Mã định danh hộp thư đã được sử dụng.");
+                }
                 if ("ADMIN_USER_CREATE".equals(requestType) || "ADMIN_USER_UPDATE".equals(requestType)) {
                     return new ApiResponse(requestId, false, null, "ACCOUNT_EXISTS", "Email hoặc username đã tồn tại.");
                 }

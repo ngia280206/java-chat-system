@@ -88,6 +88,17 @@ class DemoWorkflowTest {
             assertEquals("Please help", second.chat().getMessages(id).get(0).getContent());
             send(secondStage, "Noah continuing"); assertEquals(3, customer.chat().getMessages(id).size());
             assertEquals(4, customer.chat().getMessages(id).get(2).getSenderId());
+            ((Button) secondStage.getScene().lookup("#resolveButton")).fire();
+            assertEquals("RESOLVED", conversation.getAssignmentStatus());
+            assertTrue(secondStage.getScene().lookup("#sendButton").isDisabled());
+            assertFalse(customerStage.getScene().lookup("#sendButton").isDisabled());
+            assertTrue(((Label) customerStage.getScene().lookup("#presenceLabel")).getText().contains("Send a message to reopen"));
+            send(customerStage, "Following up on the same request");
+            assertSame(conversation, customer.chat().getSelectedConversation());
+            assertEquals("ASSIGNED", conversation.getAssignmentStatus());
+            assertEquals(2, conversation.getAssignedResponderId());
+            assertEquals("Following up on the same request", first.chat().getMessages(id).get(3).getContent());
+            assertTrue(second.chat().getMessages(id).isEmpty());
             customerNav.navigate(ViewRequest.of(UserRoute.MESSAGE_SEARCH));
             assertTrue(customer.chat().searchMessages(id, "Mia").size() == 1);
             first.close(); assertTrue(second.session().isAuthenticated());

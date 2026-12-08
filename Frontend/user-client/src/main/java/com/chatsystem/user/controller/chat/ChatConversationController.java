@@ -21,6 +21,7 @@ public abstract class ChatConversationController {
     private final UserSession session;
     private final java.util.function.LongFunction<java.util.Optional<UserAccount>> directory;
     private long conversationId;
+    private String entityAvatarKey;
     @FXML private Button transferButton, resolveButton;
     @FXML private StackPane entityAvatar;
     private final javafx.beans.InvalidationListener entityUpdates = ignored -> refreshEntityHeader();
@@ -33,33 +34,49 @@ public abstract class ChatConversationController {
             boolean manage = entity && service.canManage(conversation);
             transferButton.setVisible(manage); transferButton.setManaged(manage);
             resolveButton.setVisible(manage); resolveButton.setManaged(manage);
-            entityAvatar.setVisible(entity); entityAvatar.setManaged(entity); entityAvatar.getChildren().clear();
-            if (entity && service.find(conversation.getEntityId()) != null) entityAvatar.getChildren().add(
-                    com.chatsystem.shared.ui.AccountAvatar.create(service.find(conversation.getEntityId()).getAccount()));
+            entityAvatar.setVisible(entity); entityAvatar.setManaged(entity);
+            var profile = entity ? service.find(conversation.getEntityId()) : null;
+            var account = profile == null ? null : profile.getAccount();
+            String avatarKey = account == null ? null : account.getId() + "\n" + account.getDisplayName() + "\n" + account.getAvatar();
+            if (!Objects.equals(avatarKey, entityAvatarKey)) {
+                entityAvatarKey = avatarKey;
+                entityAvatar.getChildren().clear();
+                if (account != null) entityAvatar.getChildren().add(com.chatsystem.shared.ui.AccountAvatar.create(account));
+            }
         }
+        boolean canReply = entity && service.canReply(conversation);
         if (entity) {
+            String guidance = "";
+            if (!canReply) {
+                guidance = " · Read-only";
+            } else if ("RESOLVED".equals(conversation.getAssignmentStatus())) {
+                guidance = " · Send a message to reopen";
+            }
             presenceLabel.textProperty().unbind();
             presenceLabel.setText((service.isEntityAvailable(conversation.getEntityId()) ? "Available" : "No responders available")
                     + " · " + conversation.getAssignmentStatus() + " · Assigned: " + service.userName(conversation.getAssignedResponderId())
-                    + (service.canReply(conversation) ? "" : " · Read-only (resolved or disabled)"));
+                    + guidance);
         }
         boolean revoked = conversationId != 0 && service.isAvailable() && conversation == null;
-        messageField.setDisable(revoked || entity && !service.canReply(conversation));
+        messageField.setDisable(revoked || entity && !canReply);
         if (revoked) { messageField.clear(); if (presenceLabel != null) { presenceLabel.textProperty().unbind(); presenceLabel.setText("Conversation is no longer available in this identity"); } }
     }
     @FXML private void transfer() {
         var conversation = chat.getSelectedConversation(); if (conversation == null) return;
         EntityDialogs.transfer(navigator.entities(), conversation, session.getCurrentUser().getId(),
-                messageField.getScene().getWindow(), navigator.stylesheet(), this::feedback);
+                messageField.getScene().getWindow(), navigator.stylesheet(), feedbackLabel);
     }
     @FXML private void resolve() {
-        var result = navigator.entities().resolve(conversationId);
-        feedback(result.isSuccess() ? "Conversation resolved" : result.errors().get(0).message());
+        var service = navigator.entities();
+        long id = conversationId;
+        com.chatsystem.user.ui.ServiceTasks.run(service, feedbackLabel, "Resolving…", () -> service.resolve(id),
+                result -> feedback(result.isSuccess() ? "Conversation resolved" : result.errors().get(0).message()));
     }
     @FXML private Label conversationTitle, presenceLabel;
     @FXML private ListView<Message> messageList;
     @FXML private ListView<Conversation> conversationList;
     @FXML private TextField messageField;
+    @FXML private Button sendButton;
     @FXML protected Label feedbackLabel;
     @FXML private TextField conversationSearchField;
     private javafx.collections.transformation.FilteredList<Conversation> filteredConversations;
@@ -94,6 +111,7 @@ public abstract class ChatConversationController {
     }
 
     @FXML private void initialize() {
+        sendButton.disableProperty().bind(messageField.disableProperty());
         messageList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         messageList.setCellFactory(ignored -> new MessageBubble(session.getCurrentUser().getId(), this::displayName, this::requestHide,
                 message -> assistant(), id -> directory.apply(id).orElse(null), this::reportMessage,
@@ -128,7 +146,9 @@ public abstract class ChatConversationController {
     }
 
     private String displayName(long userId) {
-        return directory.apply(userId).map(UserAccount::getDisplayName).orElse("Account #" + userId);
+        return directory.apply(userId).map(UserAccount::getDisplayName)
+                .or(() -> chat.entityRequester(conversationId).filter(user -> user.getId() == userId).map(UserAccount::getDisplayName))
+                .orElseGet(() -> navigator.entities().isAvailable() ? navigator.entities().userName(userId) : "Account #" + userId);
     }
 
     public void present(long id) {
@@ -253,7 +273,8 @@ public abstract class ChatConversationController {
         long userId = session.getCurrentUser().getId();
         navigator.showAssistant(id, messageField.getText(), text -> {
             if (messageField.getScene() == null || conversationId != id || session.getCurrentUser() == null
-                    || session.getCurrentUser().getId() != userId) return;
+                    || session.getCurrentUser().getId() != userId
+                    || chat.getConversations().stream().noneMatch(conversation -> conversation.getId() == id)) return;
             messageField.setText(text);
             messageField.requestFocus();
         });
@@ -266,6 +287,12 @@ public abstract class ChatConversationController {
     }
 
     private void reportMessage(Message message) {
+        if (navigator.entities() instanceof com.chatsystem.shared.remote.RemoteEntityService
+                && chat.getConversations().stream().anyMatch(conversation ->
+                        conversation.getId() == message.getConversationId() && conversation.getEntityId() != 0)) {
+            feedback("Spam reporting is unavailable for organizational conversations.");
+            return;
+        }
         if (message.getSenderId() == session.getCurrentUser().getId()) { feedback("Choose another user's message"); return; }
         navigator.showDialog("/fxml/dialogs/new-report.fxml", "Report spam", controller ->
                 ((com.chatsystem.user.controller.report.NewReportDialogController) controller).present(message));

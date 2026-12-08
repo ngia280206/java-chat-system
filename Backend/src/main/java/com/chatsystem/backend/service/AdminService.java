@@ -16,12 +16,19 @@ public class AdminService {
     private final UserRepository users;
     private final StatisticsRepository statistics;
     private final SessionService sessions;
+    private final EntityService entities;
 
     public AdminService(AdminRepository admin, UserRepository users, StatisticsRepository statistics, SessionService sessions) {
+        this(admin, users, statistics, sessions, null);
+    }
+
+    public AdminService(AdminRepository admin, UserRepository users, StatisticsRepository statistics, SessionService sessions,
+                        EntityService entities) {
         this.admin = admin;
         this.users = users;
         this.statistics = statistics;
         this.sessions = sessions;
+        this.entities = entities;
     }
 
     public UserInfo createUser(String token, AccountForm form, String initialPassword) throws SQLException {
@@ -49,13 +56,17 @@ public class AdminService {
         requireTarget(userId);
         admin.softDeleteUser(userId);
         sessions.invalidateUserSessions(userId);
+        if (entities != null) entities.onAccountUnavailable(userId);
     }
 
     public void setLocked(String token, long userId, boolean locked) throws SQLException {
         UserAccount actor = requireAdmin(token);
         requireTarget(userId);
         admin.setLocked(actor.getId(), userId, locked);
-        if (locked) sessions.invalidateUserSessions(userId);
+        if (locked) {
+            sessions.invalidateUserSessions(userId);
+            if (entities != null) entities.onAccountUnavailable(userId);
+        }
     }
 
     public void setPassword(String token, long userId, String password) throws SQLException {

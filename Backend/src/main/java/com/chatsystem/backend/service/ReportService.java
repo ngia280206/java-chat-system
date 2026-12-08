@@ -11,11 +11,17 @@ public class ReportService {
     private final ReportRepository reports;
     private final MessageRepository messages;
     private final SessionService sessions;
+    private final EntityService entities;
 
     public ReportService(ReportRepository reports, MessageRepository messages, SessionService sessions) {
+        this(reports, messages, sessions, null);
+    }
+
+    public ReportService(ReportRepository reports, MessageRepository messages, SessionService sessions, EntityService entities) {
         this.reports = reports;
         this.messages = messages;
         this.sessions = sessions;
+        this.entities = entities;
     }
 
     public ReportInfo submit(String token, long messageId, String reason) throws SQLException {
@@ -57,7 +63,10 @@ public class ReportService {
         if (!"PENDING".equals(existing.getStatus())) throw new SQLException("Report is already resolved.", "23505");
         if (notes == null || notes.isBlank()) throw new IllegalArgumentException("Moderation notes are required.");
         ReportInfo result = reports.moderate(admin.getId(), reportId, action, notes.strip());
-        if ("SUSPEND".equals(action)) sessions.invalidateUserSessions(result.getReportedUserId());
+        if ("SUSPEND".equals(action)) {
+            sessions.invalidateUserSessions(result.getReportedUserId());
+            if (entities != null) entities.onAccountUnavailable(result.getReportedUserId());
+        }
         return result;
     }
 

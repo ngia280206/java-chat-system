@@ -94,7 +94,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     @Override public List<UserAccount> searchUsers(String query, UserStatus status, UserSort sort, int page, int size) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             Map<String, Object> payload = new HashMap<>();
             payload.put("query", query); payload.put("status", status == null ? null : status.name());
             payload.put("sort", sort.name()); payload.put("page", page); payload.put("pageSize", size);
@@ -107,7 +107,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     @Override public List<Conversation> searchGroups(String query, GroupSort sort, int page, int size) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             List<Conversation> found = items(scope, "ADMIN_GROUPS",
                     Map.of("query", query, "sort", sort.name(), "page", page, "pageSize", size), "groups")
                     .stream().map(RemoteData::conversation).toList();
@@ -136,7 +136,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     @Override public List<SpamReport> searchReports(ReportFilter filter) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             List<SpamReport> found = items(scope, "ADMIN_REPORTS", RemoteData.reportFilter(filter), "reports").stream().map(RemoteData::report).toList();
             AtomicReference<List<SpamReport>> saved = new AtomicReference<>(found);
             apply(scope, () -> saved.set(found.stream().map(this::rememberReport).toList()));
@@ -145,7 +145,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
     }
 
     @Override public void loadUser(long id) throws IOException {
-        Scope scope = scope();
+        Scope scope = sessionScope();
         UserAccount user = RemoteAuthService.mapUser(object(request(scope, "ADMIN_USER_GET", Map.of("userId", id)).get("user")));
         List<UserAccount> contacts = items(scope, "ADMIN_FRIENDS", Map.of("userId", id), "users").stream().map(RemoteAuthService::mapUser).toList();
         List<LoginEvent> history = items(scope, "ADMIN_LOGINS", Map.of("userId", id), "logins").stream().map(RemoteData::login).toList();
@@ -158,7 +158,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
     }
 
     @Override public void loadGroup(long id) throws IOException {
-        Scope scope = scope();
+        Scope scope = sessionScope();
         Conversation group = RemoteData.conversation(object(request(scope, "ADMIN_GROUP_GET", Map.of("groupId", id)).get("group")));
         List<ConversationMember> next = items(scope, "ADMIN_GROUP_MEMBERS", Map.of("groupId", id), "members").stream().map(RemoteData::member).toList();
         List<UserAccount> accounts = new ArrayList<>();
@@ -171,7 +171,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
     }
 
     @Override public void loadReport(long id) throws IOException {
-        Scope scope = scope();
+        Scope scope = sessionScope();
         Map<String, Object> data = request(scope, "ADMIN_REPORT_GET", Map.of("reportId", id));
         SpamReport report = RemoteData.report(object(data.get("report")));
         Message message = RemoteData.message(object(data.get("message")));
@@ -183,7 +183,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
     }
 
     @Override public void loadLogins() throws IOException {
-        Scope scope = scope();
+        Scope scope = sessionScope();
         List<LoginEvent> next = items(scope, "ADMIN_LOGINS", Map.of(), "logins").stream().map(RemoteData::login).toList();
         List<UserAccount> accounts = new ArrayList<>();
         for (long userId : next.stream().map(LoginEvent::userId).distinct().toList()) {
@@ -194,7 +194,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     @Override public void refresh() throws IOException {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             for (int page = 0; ; page++) {
                 List<UserAccount> next = searchUsers("", null, UserSort.NAME, page, 200);
                 if (next.size() < 200) break;
@@ -240,7 +240,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     private ValidationResult<UserAccount> saveUser(String type, Map<String, Object> payload) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             UserAccount incoming = RemoteAuthService.mapUser(object(request(scope, type, payload).get("user")));
             AtomicReference<UserAccount> result = new AtomicReference<>(incoming);
             apply(scope, () -> result.set(rememberUser(incoming)));
@@ -251,7 +251,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     private ValidationResult<Void> changeAccount(String type, long id, Map<String, Object> payload, UserStatus status) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             request(scope, type, payload);
             apply(scope, () -> {
                 if (status != null && usersById.containsKey(id)) { usersById.get(id).setStatus(status); usersById.get(id).setOnline(false); }
@@ -268,7 +268,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     private ValidationResult<Void> moderate(long id, String action, String notes) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             SpamReport report = RemoteData.report(object(request(scope, "ADMIN_REPORT_MODERATE",
                     Map.of("reportId", id, "action", action, "notes", notes)).get("report")));
             apply(scope, () -> {
@@ -289,7 +289,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     @Override public List<UserAccount> findRegistrations(StatsFilter filter) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             List<UserAccount> found = items(scope, "ADMIN_REGISTRATIONS", RemoteData.statsFilter(filter), "users").stream().map(RemoteAuthService::mapUser).toList();
             apply(scope, () -> found.forEach(this::rememberUser));
             return found;
@@ -298,7 +298,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     @Override public List<FriendRow> findFriendCounts(StatsFilter filter) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             List<FriendRow> rows = new ArrayList<>();
             for (Map<?, ?> data : items(scope, "ADMIN_FRIEND_COUNTS", RemoteData.statsFilter(filter), "rows")) {
                 rows.add(new FriendRow(RemoteAuthService.mapUser(object(data.get("user"))), RemoteData.number(data, "direct"), RemoteData.number(data, "extended")));
@@ -310,7 +310,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     @Override public List<ActivityRow> findActivity(StatsFilter filter) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             List<ActivityRow> rows = new ArrayList<>();
             for (Map<?, ?> data : items(scope, "ADMIN_ACTIVITY", RemoteData.statsFilter(filter), "rows")) {
                 rows.add(new ActivityRow(RemoteAuthService.mapUser(object(data.get("user"))),
@@ -324,7 +324,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
     @Override public List<MonthRow> findMonths(int year) {
         try {
             List<MonthRow> rows = new ArrayList<>();
-            for (Map<?, ?> data : items(scope(), "ADMIN_MONTHS", Map.of("year", year), "months")) {
+            for (Map<?, ?> data : items(sessionScope(), "ADMIN_MONTHS", Map.of("year", year), "months")) {
                 rows.add(new MonthRow(Math.toIntExact(RemoteData.number(data, "month")), RemoteData.number(data, "registrations"), RemoteData.number(data, "openingUsers")));
             }
             if (rows.size() != 12) throw new IOException("Expected twelve months");
@@ -352,7 +352,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
 
     @Override public ValidationResult<Void> setDateRange(Instant start, Instant end) {
         if (start == null || end == null || !start.isBefore(end)) return ValidationResult.failure(List.of(ValidationError.global("Choose a start before the end.")));
-        try { Scope scope = scope(); refreshDashboard(scope, start, end); return ValidationResult.success(null); }
+        try { Scope scope = sessionScope(); refreshDashboard(scope, start, end); return ValidationResult.success(null); }
         catch (IOException | RuntimeException error) { return failure(error); }
     }
 

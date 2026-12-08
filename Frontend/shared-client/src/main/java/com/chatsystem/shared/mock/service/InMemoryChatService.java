@@ -113,8 +113,15 @@ public final class InMemoryChatService implements ChatService, AutoCloseable {
                 .anyMatch(m -> m.getLeftAt() != null || !activeUser(m.getUserId()) || blocked(senderId, m.getUserId()))) {
             return failure("This direct conversation is unavailable while an account is inactive or blocked");
         }
-        return ValidationResult.success(store.createMockMessage(conversationId, senderId, content.strip(),
-                conversation.getEntityId() != 0 && entities.scope().getEntityId() == conversation.getEntityId() ? conversation.getEntityId() : 0));
+        long entityId = conversation.getEntityId();
+        long scopeId = entities.scope().getEntityId();
+        long representedEntity = entityId == scopeId ? entityId : 0;
+        boolean reopens = entityId != 0 && scopeId == 0
+                && "RESOLVED".equals(conversation.getAssignmentStatus());
+        if (reopens) store.entityState().requeue(conversation);
+        var message = store.createMockMessage(conversationId, senderId, content.strip(), representedEntity);
+        if (reopens) store.entityState().changed();
+        return ValidationResult.success(message);
     }
 
     @Override public List<Message> searchMessages(long conversationId, String query) {

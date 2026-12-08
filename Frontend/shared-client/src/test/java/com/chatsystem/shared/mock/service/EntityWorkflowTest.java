@@ -57,9 +57,42 @@ class EntityWorkflowTest {
         assertEquals(2, secondChat.getMessages(conversation.getId()).size());
         assertTrue(secondChat.sendMessage(conversation.getId(), "Continuing").isSuccess());
         assertEquals(3, customerChat.getMessages(conversation.getId()).size());
-        assertTrue(second.resolve(conversation.getId()).isSuccess());
-        assertFalse(customerChat.sendMessage(conversation.getId(), "closed").isSuccess());
-        assertNotEquals(conversation.getId(), customer.open(entity.getId()).value().orElseThrow().getId());
+    }
+
+    @Test void requesterReopensResolvedConversationBySendingToTheSameHistory() {
+        var entity = entity();
+        available(entity);
+        var conversation = customer.open(entity.getId()).value().orElseThrow();
+        long id = conversation.getId();
+        var original = customerChat.sendMessage(id, "Please help").value().orElseThrow();
+        assertTrue(first.resolve(id).isSuccess());
+
+        assertSame(conversation, customer.open(entity.getId()).value().orElseThrow());
+        assertEquals("RESOLVED", conversation.getAssignmentStatus());
+        assertFalse(firstChat.sendMessage(id, "Responder cannot reopen").isSuccess());
+        assertFalse(customerChat.sendMessage(id, "   ").isSuccess());
+        assertTrue(admin.save(entity.getId(), "Support", "support", "", "", false).isSuccess());
+        assertFalse(customerChat.sendMessage(id, "Entity disabled").isSuccess());
+        assertEquals("RESOLVED", conversation.getAssignmentStatus());
+        assertTrue(admin.save(entity.getId(), "Support", "support", "", "", true).isSuccess());
+        firstScope.select(entity.getId());
+        secondScope.select(entity.getId());
+
+        assertTrue(first.setDuty(entity.getId(), false).isSuccess());
+        assertTrue(second.setDuty(entity.getId(), false).isSuccess());
+        var followUp = customerChat.sendMessage(id, "I need more help").value().orElseThrow();
+        assertEquals(id, followUp.getConversationId());
+        assertEquals(original.getSequence() + 1, followUp.getSequence());
+        assertEquals(0, followUp.getOnBehalfOfEntityId());
+        assertEquals("QUEUED", conversation.getAssignmentStatus());
+        assertEquals(0, conversation.getAssignedResponderId());
+        assertTrue(firstChat.getMessages(id).isEmpty());
+        assertSame(conversation, customer.open(entity.getId()).value().orElseThrow());
+
+        assertTrue(second.setDuty(entity.getId(), true).isSuccess());
+        assertEquals("ASSIGNED", conversation.getAssignmentStatus());
+        assertEquals(4, conversation.getAssignedResponderId());
+        assertEquals(java.util.List.of(original, followUp), secondChat.getMessages(id));
     }
 
     @Test void fifoAndLowestLoadAssignmentAreDeterministic() {

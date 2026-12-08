@@ -49,11 +49,15 @@ public final class AdminApplicationContext implements AutoCloseable {
             RemoteAuthService remoteAuth = (RemoteAuthService) auth;
             RemoteAdminService remoteAdmin = new RemoteAdminService(client, remoteAuth::getToken, AccountTasks::publish);
             RemoteReportService remoteReports = new RemoteReportService(client, remoteAuth::getToken, AccountTasks::publish);
+            var remoteEntities = new RemoteEntityService(client, remoteAuth::getToken, AccountTasks::publish,
+                    () -> session.getCurrentUser() == null ? 0 : session.getCurrentUser().getId(), null);
+            remoteEntities.onUnauthorized(remoteAuth::expireSession);
+            entities = remoteEntities;
             remoteAdmin.onUnauthorized(remoteAuth::expireSession);
             remoteReports.onUnauthorized(remoteAuth::expireSession);
             admin = remoteAdmin; reports = remoteReports;
             session.currentUserProperty().addListener((observable, before, user) -> {
-                if (before != null) { remoteAdmin.clear(); remoteReports.clear(); }
+                if (before != null) { remoteAdmin.clear(); remoteReports.clear(); remoteEntities.clear(); }
             });
         }
     }

@@ -101,7 +101,7 @@ public final class ClientSyncService implements AutoCloseable {
             if (!running(revision, expected)) return;
             chat.withSession(expected, () -> { chat.refresh(); return null; });
             if (!running(revision, expected)) return;
-            groups.withSession(expected, () -> { groups.refresh(); return null; });
+            groups.withSession(expected, () -> { groups.refreshCachedMembers(); return null; });
             publish.accept(() -> { if (running(revision, expected)) status.set(""); });
         } catch (RemoteException e) {
             if ("UNAUTHORIZED".equals(e.getCode())) {

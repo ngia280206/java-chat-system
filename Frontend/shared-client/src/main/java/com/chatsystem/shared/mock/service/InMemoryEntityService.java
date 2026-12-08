@@ -108,10 +108,14 @@ public final class InMemoryEntityService implements EntityService {
     }
     @Override public ValidationResult<Conversation> open(long entityId) {
         var entity = find(entityId);
-        if (actor() == null || scope.getEntityId() != 0 || entity == null || !entity.isEnabled()) return fail("Choose an enabled entity from your personal identity");
-        var existing = state.store.getConversations().stream().filter(c -> c.getEntityId() == entityId && c.getRequesterId() == actor().getId()
-                && !"RESOLVED".equals(c.getAssignmentStatus())).findFirst();
-        var conversation = existing.orElseGet(() -> state.store.createMockEntityConversation(actor().getId(), entity, state.nextOrder()));
+        var requester = actor();
+        if (requester == null || scope.getEntityId() != 0 || entity == null || !entity.isEnabled()) return fail("Choose an enabled entity from your personal identity");
+        var existing = state.store.getConversations().stream()
+                .filter(c -> c.getEntityId() == entityId && c.getRequesterId() == requester.getId())
+                .max(Comparator.comparing((Conversation c) -> !"RESOLVED".equals(c.getAssignmentStatus()))
+                        .thenComparingLong(Conversation::getId));
+        if (existing.isPresent()) return ValidationResult.success(existing.get());
+        var conversation = state.store.createMockEntityConversation(requester.getId(), entity, state.nextOrder());
         state.changed(); return ValidationResult.success(conversation);
     }
     private Conversation conversation(long id) { return state.store.getConversations().stream().filter(c -> c.getId() == id).findFirst().orElse(null); }
@@ -122,7 +126,8 @@ public final class InMemoryEntityService implements EntityService {
     }
     @Override public boolean canReply(Conversation c) {
         var entity = c == null ? null : find(c.getEntityId());
-        return canAccess(c) && entity != null && entity.isEnabled() && !"RESOLVED".equals(c.getAssignmentStatus());
+        return canAccess(c) && entity != null && entity.isEnabled()
+                && (scope.getEntityId() == 0 || !"RESOLVED".equals(c.getAssignmentStatus()));
     }
     @Override public boolean canManage(Conversation c) {
         return canReply(c) && scope.getEntityId() == c.getEntityId() && c.getAssignedResponderId() == actor().getId();

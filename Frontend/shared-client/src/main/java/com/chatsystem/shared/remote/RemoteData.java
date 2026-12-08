@@ -23,6 +23,10 @@ final class RemoteData {
         return number.longValue();
     }
 
+    static long optionalNumber(Map<?, ?> data, String key) {
+        return data.get(key) == null ? 0 : number(data, key);
+    }
+
     static Instant instant(Map<?, ?> data, String key) {
         return Instant.parse((String) data.get(key));
     }
@@ -33,6 +37,12 @@ final class RemoteData {
                 Objects.toString(data.get("description"), ""), Objects.toString(data.get("encryptionMode"), "NONE"));
         conversation.updatePreview(Objects.toString(data.get("lastMessagePreview"), ""),
                 data.get("lastMessageAt") == null ? conversation.getCreatedAt() : instant(data, "lastMessageAt"));
+        if (conversation.getType() == ConversationType.ENTITY) {
+            long queueOrder = number(data, "queueOrder");
+            conversation.initializeEntity(number(data, "entityId"), number(data, "requesterId"), queueOrder);
+            conversation.updateAssignment(optionalNumber(data, "assignedResponderId"),
+                    (String) data.get("assignmentStatus"), queueOrder);
+        }
         return conversation;
     }
 
@@ -49,7 +59,8 @@ final class RemoteData {
                     number(data, "sequence"), "Unable to decrypt this message", instant(data, "sentAt"), payload, false);
         }
         return new Message(number(data, "id"), number(data, "conversationId"), number(data, "senderId"),
-                number(data, "sequence"), (String) data.get("content"), instant(data, "sentAt"));
+                number(data, "sequence"), (String) data.get("content"), instant(data, "sentAt"), null, true,
+                optionalNumber(data, "onBehalfOfEntityId"));
     }
 
     static byte[] bytes(Map<?, ?> data, String field) {

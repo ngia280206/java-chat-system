@@ -58,18 +58,25 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
 
     public void refresh() throws IOException {
         chat.refreshConversations();
+        refreshCachedMembers();
+    }
+
+    public void refreshCachedMembers() throws IOException {
         for (long id : List.copyOf(members.keySet())) {
             try { refreshMembers(id); }
             catch (RemoteException e) {
                 if (!"FORBIDDEN".equals(e.getCode())) throw e;
-                Scope scope = scope();
-                apply(scope, () -> members.get(id).clear());
+                Scope scope = sessionScope();
+                apply(scope, () -> {
+                    var cached = members.get(id);
+                    if (cached != null) cached.clear();
+                });
             }
         }
     }
 
     @Override public void refreshMembers(long id) throws IOException {
-        Scope scope = scope();
+        Scope scope = sessionScope();
         List<ConversationMember> next = new ArrayList<>();
         List<UserAccount> accounts = new ArrayList<>();
         for (Object value : list(request(scope, "GROUP_MEMBERS", Map.of("groupId", id)), "members")) {
@@ -96,7 +103,7 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
 
     @Override public ValidationResult<Conversation> createGroup(String name, String description, List<Long> memberIds) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             Map<String, Object> payload = new java.util.HashMap<>();
             payload.put("name", name); payload.put("description", description); payload.put("memberIds", memberIds);
             payload.put("encryptionMode", "E2EE");
@@ -118,7 +125,7 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
     @Override public boolean usesDirectMembership() { return true; }
 
     @Override public ValidationResult<String> deviceIdentity() {
-        try { return ValidationResult.success(chat.devices().identity(this, scope())); }
+        try { return ValidationResult.success(chat.devices().identity(this, sessionScope())); }
         catch (GeneralSecurityException | IOException | RuntimeException e) { return failure(e); }
     }
     @Override public ValidationResult<Conversation> createGroup(String name, String description) {
@@ -129,7 +136,7 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
     }
     @Override public ValidationResult<Void> updateGroup(long id, String name, String description) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             request(scope, "GROUP_UPDATE", Map.of("groupId", id, "name", name, "description", description == null ? "" : description));
             refreshAfterCommit(scope, id);
             return ValidationResult.success(null);
@@ -152,8 +159,8 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
 
     private ValidationResult<Void> changeMembership(String action, long id, Long target) {
         try {
-            Scope scope = scope();
-            Conversation group = chat.withSession(scope.token(), () -> chat.requireConversation(chat.scope(), id));
+            Scope scope = sessionScope();
+            Conversation group = chat.withSession(scope.token(), () -> chat.requireConversation(chat.sessionScope(), id));
             Map<String, Object> payload = new HashMap<>();
             payload.put("groupId", id);
             if (target != null) payload.put("userId", target);
@@ -177,7 +184,7 @@ public final class RemoteGroupService extends RemoteService implements GroupServ
     @Override public ValidationResult<Void> leaveGroup(long id) { return unsupported(); }
     @Override public ValidationResult<Void> changeRole(long id, long userId, GroupRole role) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             request(scope, "GROUP_ROLE", Map.of("groupId", id, "userId", userId, "role", role.name()));
             refreshAfterCommit(scope, id);
             return ValidationResult.success(null);

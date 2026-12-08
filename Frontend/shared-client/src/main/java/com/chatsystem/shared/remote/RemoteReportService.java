@@ -31,7 +31,7 @@ public final class RemoteReportService extends RemoteService implements ReportSe
     }
 
     @Override public void refresh() throws IOException {
-        Scope scope = scope();
+        Scope scope = sessionScope();
         List<SpamReport> all = new ArrayList<>();
         int page = 0;
         while (true) {
@@ -45,14 +45,14 @@ public final class RemoteReportService extends RemoteService implements ReportSe
     }
 
     @Override public void refreshReport(long id) throws IOException {
-        Scope scope = scope();
+        Scope scope = sessionScope();
         SpamReport report = RemoteData.report(object(request(scope, "REPORT_GET", Map.of("reportId", id)).get("report")));
         apply(scope, () -> remember(report));
     }
 
     @Override public ValidationResult<SpamReport> submitReport(long messageId, long reportedUserId, String reason) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             SpamReport report = RemoteData.report(object(request(scope, "REPORT_SUBMIT",
                     Map.of("messageId", messageId, "reason", reason)).get("report")));
             var saved = new java.util.concurrent.atomic.AtomicReference<>(report);
@@ -63,7 +63,7 @@ public final class RemoteReportService extends RemoteService implements ReportSe
 
     @Override public List<SpamReport> searchReports(String query, ReportStatus status, ReportSort sort, int page, int pageSize) {
         try {
-            Scope scope = scope();
+            Scope scope = sessionScope();
             Map<String, Object> payload = new HashMap<>();
             payload.put("query", query); payload.put("status", status == null ? null : status.name());
             payload.put("sort", sort.name()); payload.put("page", page); payload.put("pageSize", pageSize);
