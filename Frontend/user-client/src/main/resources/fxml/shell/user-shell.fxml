@@ -17,8 +17,7 @@
           <Label text="MESSENGER" styleClass="brand-subtitle"/>
         </VBox>
       </HBox>
-      <Region prefHeight="23"/>
-      <ComboBox fx:id="identityChoice" promptText="Personal identity" maxWidth="206" visible="false" managed="false"/>
+      <ComboBox fx:id="identityChoice" promptText="Personnel" maxWidth="206" visible="false" managed="false"/>
       <VBox fx:id="entityDutyBox" spacing="6" visible="false" managed="false"/>
       <Label text="YOUR SPACE" styleClass="sidebar-heading"/>
       <Button fx:id="chatsButton" text="Chats" styleClass="nav-active" maxWidth="230" prefWidth="206"><graphic><RelayIcon symbol="CHAT" /></graphic></Button>

@@ -99,6 +99,7 @@ public final class AnalyticsController {
         name.textProperty().addListener((o,a,b) -> update.run()); sort.valueProperty().addListener((o,a,b) -> update.run());
         from.valueProperty().addListener((o,a,b) -> update.run()); to.valueProperty().addListener((o,a,b) -> update.run()); update.run();
         Button refresh = new Button("Refresh");
+        refresh.disableProperty().bind(feedback.disabledProperty());
         refresh.setOnAction(event -> update.run());
         return panel("Registrations in the selected UTC date range", new FlowPane(10, 10, from, to, name, sort, refresh), new VBox(10, feedback, list));
     }

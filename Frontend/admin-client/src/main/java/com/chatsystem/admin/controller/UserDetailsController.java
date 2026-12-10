@@ -102,6 +102,8 @@ public final class UserDetailsController {
             reason = null;
         } else {
             TextInputDialog dialog = new TextInputDialog();
+            dialog.initOwner(restrictButton.getScene().getWindow());
+            dialog.initModality(javafx.stage.Modality.WINDOW_MODAL);
             dialog.setTitle("Restrict user");
             dialog.setHeaderText("Restrict " + user.getDisplayName() + "?");
             dialog.setContentText("Reason for restriction");
