@@ -1,5 +1,7 @@
 package com.chatsystem.admin.ui.cell;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.shared.model.Conversation;
 import com.chatsystem.shared.model.UserAccount;
 import com.chatsystem.shared.service.AdminService;
@@ -18,7 +20,7 @@ public final class AdminGroupCell extends ListCell<Conversation> {
         inspect.setOnAction(event->open.accept(group.getId()));
         HBox row=new HBox(12,RowLayout.identity(group.getName(),group.getDescription(),340),
                 RowLayout.identity(service.getUser(group.getCreatedBy()).map(UserAccount::getDisplayName).orElse("Unknown"),
-                        com.chatsystem.shared.ui.DisplayDates.utcDate(group.getCreatedAt()),300),
+                        DisplayDates.utcDate(group.getCreatedAt()),300),
                 RowLayout.field(Integer.toString(service.getGroupMembers(group.getId()).size()),110,"body-text"),inspect);
         row.getStyleClass().add("list-row");setGraphic(row);
     }

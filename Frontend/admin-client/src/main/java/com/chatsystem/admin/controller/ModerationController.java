@@ -1,5 +1,7 @@
 package com.chatsystem.admin.controller;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.admin.navigation.*;
 import com.chatsystem.admin.ui.DisabledControlSupport;
 import com.chatsystem.admin.ui.cell.ModerationCaseCell;
@@ -39,8 +41,8 @@ public final class ModerationController implements DisposableController {
     }
 
     @FXML private void initialize() {
-        com.chatsystem.shared.ui.DisplayDates.configure(fromDate);
-        com.chatsystem.shared.ui.DisplayDates.configure(toDate);
+        DisplayDates.configure(fromDate);
+        DisplayDates.configure(toDate);
         caseList.setItems(results); caseList.setCellFactory(view -> new ModerationCaseCell(service, this::open));
         searchField.textProperty().addListener((obs, before, text) -> setQuery(text));
         reportedUsernameField.textProperty().addListener((obs, before, text) -> refresh());

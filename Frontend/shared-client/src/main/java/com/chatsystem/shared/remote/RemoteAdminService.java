@@ -264,7 +264,7 @@ public final class RemoteAdminService extends RemoteService implements AdminServ
     @Override public ValidationResult<Void> deleteUser(long id) { return changeAccount("ADMIN_USER_DELETE", id, Map.of("userId", id), UserStatus.DELETED); }
     @Override public ValidationResult<Void> setUserPassword(long id, String password) { return changeAccount("ADMIN_USER_PASSWORD", id, Map.of("userId", id, "password", password), null); }
     @Override public ValidationResult<Void> lockUser(long id, String reason) {
-        if (reason == null || reason.isBlank()) return ValidationResult.failure(List.of(ValidationError.global("Enter a moderation decision before restricting this account.")));
+        if (reason == null || reason.isBlank()) return ValidationResult.failure(List.of(ValidationError.global("Enter a restriction reason.")));
         return changeAccount("ADMIN_USER_LOCK", id, Map.of("userId", id, "locked", true, "reason", reason.strip()), UserStatus.LOCKED);
     }
     @Override public ValidationResult<Void> unlockUser(long id) { return changeAccount("ADMIN_USER_LOCK", id, Map.of("userId", id, "locked", false), UserStatus.ACTIVE); }

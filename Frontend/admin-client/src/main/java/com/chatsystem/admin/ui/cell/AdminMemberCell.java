@@ -1,5 +1,7 @@
 package com.chatsystem.admin.ui.cell;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.shared.model.ConversationMember;
 import com.chatsystem.shared.model.UserAccount;
 import com.chatsystem.shared.service.AdminService;
@@ -15,7 +17,7 @@ public final class AdminMemberCell extends ListCell<ConversationMember> {
         HBox row=new HBox(12,
                 RowLayout.field(service.getUser(member.getUserId()).map(UserAccount::getDisplayName).orElse("Unknown member"),350,"list-title"),
                 RowLayout.field(member.getRole().name(),150,"pill"),
-                RowLayout.field(com.chatsystem.shared.ui.DisplayDates.utcDate(member.getJoinedAt()),240,"body-text"));
+                RowLayout.field(DisplayDates.utcDate(member.getJoinedAt()),240,"body-text"));
         row.getStyleClass().add("list-row");setGraphic(row);
     }
 }

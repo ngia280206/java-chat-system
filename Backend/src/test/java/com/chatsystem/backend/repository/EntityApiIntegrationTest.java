@@ -113,7 +113,9 @@ class EntityApiIntegrationTest extends SocialChatRepositoryFixture {
         assertEquals(second, initial.get("assignedResponderId"));
         assertEquals(outsider, next.get("assignedResponderId"));
 
-        call(adminToken, "ADMIN_USER_LOCK", Map.of("userId", second, "locked", true));
+        assertEquals("VALIDATION_ERROR", request(adminToken, "ADMIN_USER_LOCK",
+                Map.of("userId", second, "locked", true)).getErrorCode());
+        call(adminToken, "ADMIN_USER_LOCK", Map.of("userId", second, "locked", true, "reason", "Test restriction"));
         assertEquals("UNAUTHORIZED", request(firstResponderToken, "ENTITY_STATE", Map.of()).getErrorCode());
         var reassigned = call(requesterToken, "ENTITY_OPEN", Map.of("entityId", entityId));
         assertEquals(id(initial), id(reassigned));

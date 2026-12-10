@@ -143,3 +143,16 @@ Eight follow-up findings remain: six defects and two usability enhancements. The
 
 **Functional acceptance:** PASS based on reported results.  
 **Follow-up:** Address and retest the findings before final release sign-off.
+
+## 6. Developer retest — 08/12/2026
+
+| Finding | Retest result |
+| --- | --- |
+| BUG-V210-01 and 04 | The socket API returned `ACCOUNT_LOCKED` only for valid credentials and `RECIPIENT_RESTRICTED` when a member sent to a locked recipient. The rejected send inserted zero messages. Login and delivery succeeded after unlock. |
+| BUG-V210-02 | The JavaFX restriction dialog rejected empty and whitespace-only input. Cancel left the account active. The API rejected a missing reason and PostgreSQL stored the confirmed reason with the acting admin, target and timestamp. |
+| BUG-V210-03 | On a pending report, Suspend stayed disabled with an inline hint for blank notes and became available for a written decision. A resolved report kept Suspend disabled. The API rejected blank notes and accepted the valid suspension. |
+| BUG-V210-05 | The calendar popup in Registrations, Activity and Moderation passed the contrast check. Measured ratios were 14.04:1 for the header, 10.81:1 for an ordinary day and 6.26:1 for selected and hovered days. |
+| UX-V210-06 and 07 | Refresh picked up a newly created matching user and retained the search filter. The visible registration timestamp included the date, time and UTC. All three date pickers displayed and parsed `04/12/2026` as 4 December. |
+| BUG-V210-08 | REWRITE and SUGGEST returned readable single-line drafts from a local HTTP provider fixture that supplied Markdown and line breaks. JavaFX Apply kept the draft editable and sent zero messages. A provider HTTP 503 produced `ASSISTANT_UNAVAILABLE`. Live model output remains provider-dependent. |
+
+Retested with an isolated PostgreSQL 19 database, the backend socket API and both JavaFX clients. The new-install and upgrade scripts produced 25 tables. The two SQL regression suites passed 61 and 65 checks respectively.

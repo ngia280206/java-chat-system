@@ -6,9 +6,9 @@
 2. Dừng backend/ứng dụng đang dùng database, mở **pgAdmin > database hiện tại > Query Tool**.
 3. Mở **`UPDATE_EXISTING_DATABASE.sql`**, chạy toàn bộ nội dung một lần.
 
-File này nâng cấp các database Relay có bộ nền **14 hoặc 18 bảng** lên schema **24 bảng** của V2-19 trong một transaction. Chạy lại trên schema V2-19 giữ dữ liệu hộp thư và giá trị sequence hiện tại.
+File này nâng cấp các database Relay có bộ nền **14 hoặc 18 bảng** lên schema **25 bảng**, gồm nhật ký khóa tài khoản trực tiếp, trong một transaction. Chạy lại trên schema V2-19 giữ dữ liệu hộp thư và giá trị sequence hiện tại.
 
-Sau khi chạy, kết quả cuối của schema chuẩn là `total_chat_tables = 24`. Chạy `CHECK_AFTER_INSTALL.sql` để kiểm tra cấu trúc cụ thể.
+Sau khi chạy, kết quả cuối của schema chuẩn là `total_chat_tables = 25`. Chạy `CHECK_AFTER_INSTALL.sql` để kiểm tra cấu trúc cụ thể.
 
 Nếu cấu trúc hoặc dữ liệu cũ mâu thuẫn, script báo rõ trường hợp và rollback toàn bộ. Ví dụ: một lời mời nhóm trỏ vào DIRECT; quyết định DISMISS nhưng report đã là REVIEWED; admin không có quyền trong quyết định chưa áp dụng. Script không tự xóa những dòng đó hoặc tự bịa người xử lý.
 
@@ -36,7 +36,7 @@ Mở **`CHECK_AFTER_INSTALL.sql`** trong Query Tool trên đúng database vừa 
 psql -X -h localhost -U postgres -d relay_chat -v ON_ERROR_STOP=1 -f Database/scripts/CHECK_AFTER_INSTALL.sql
 ```
 
-- `total_chat_tables` bằng **24** trên schema chuẩn.
+- `total_chat_tables` bằng **25** trên schema chuẩn.
 - Kết quả cuối có bốn cột cho V2-19. `missing_entity_tables`, `missing_entity_constraints`, `missing_entity_indexes` và `invalid_entity_sequence_defaults` đều phải là mảng rỗng `{}`.
 - Nếu một mảng có phần tử, xem tên đối tượng để đối chiếu với `19_organizational_entities.sql`. Script nâng cấp có thể chạy lại trên schema chuẩn. Các bảng nháp tự tạo trước đó cần được đối chiếu riêng vì `CREATE IF NOT EXISTS` giữ cấu trúc bảng đã tồn tại.
 
@@ -64,7 +64,7 @@ V2-05 thêm `conversations.description` để lưu mô tả nhóm. V2-19 bổ su
 - Quyết định đã ghi nhưng report còn PENDING được áp dụng. Với SUSPEND, tài khoản đích sẽ bị khóa. Các report đã xử lý từ trước mà chưa có quyết định vẫn được giữ nguyên, không tự tạo admin/ghi chú giả.
 - Yêu cầu reset hết hạn/hết lượt được thu hồi; cài đặt cũ được giữ nguyên.
 
-Khóa trực tiếp ở màn hình Users vẫn dùng `set_account_locked`; thao tác không có report_id nên không tạo quyết định báo cáo.
+Khi Admin khóa tài khoản từ màn hình Users, `20_account_restrictions.sql` ghi người thực hiện, người bị khóa, lý do và thời điểm vào `chat.account_restrictions` trong cùng transaction. Mở khóa giữ lại lịch sử.
 
 ## Thứ tự file nguồn
 
@@ -90,6 +90,7 @@ Khóa trực tiếp ở màn hình Users vẫn dùng `set_account_locked`; thao 
 | `17_seed_acceptance.sql` | Dữ liệu nghiệm thu, chạy riêng khi cần |
 | `18_conversation_description.sql` | Cột mô tả nhóm |
 | `19_organizational_entities.sql` | Sáu bảng hộp thư, sequence hàng chờ và quyền backend |
+| `20_account_restrictions.sql` | Nhật ký khóa trực tiếp và kiểm tra người nhận khi gửi tin riêng |
 
 `00_install.sql` gọi 01–15, 18 và 19 theo thứ tự phụ thuộc. Hai file INSTALL/UPDATE chứa phần SQL của migration 18 và 19 để chạy độc lập trong pgAdmin.
 
@@ -122,13 +123,3 @@ V2-19 đã được kiểm tra trên PostgreSQL 19.0 riêng. Cả hai đường 
 Thư mục `tests` để kiểm tra trên database phát triển. Các file SQL test rollback các dòng test, sequence có thể tăng. Test Node tùy chọn cần `npm install`, các biến PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE và database tên kết thúc `_test`/`_validation`; `npm test` giữ fixture đã commit để kiểm tra cạnh tranh. Không cần Node để sử dụng database.
 
 Mục tiêu PostgreSQL 16+. Kết quả phía trên được kiểm tra trên các phiên bản đã ghi rõ.
-
-## Account restriction decision migration (V2-10)
-
-For an existing deployment, run `UPDATE_EXISTING_DATABASE.sql` before starting the updated backend.
-For an installation already current through migration 19, `20_account_restriction_decisions.sql`
-can also be run alone inside a transaction. Fresh psql and standalone pgAdmin installers include it.
-It adds `account_restriction_actions` with the administrator, target, written reason and database timestamp.
-Direct restrictions do not create spam reports. The legacy three-argument function permits unlocking,
-but rejects restrictions without a reason. The updated backend calls the four-argument function.
-The migration also preserves database send enforcement and returns a dedicated restricted-recipient outcome.

@@ -1,5 +1,7 @@
 package com.chatsystem.admin.controller;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.admin.*; import com.chatsystem.admin.navigation.*;
 import javafx.stage.Stage; import org.junit.jupiter.api.Test; import java.time.temporal.ChronoUnit;
 import static org.junit.jupiter.api.Assertions.*;
@@ -12,7 +14,7 @@ class DashboardControllerTest extends JavaFxTestSupport {
    range.getItems().stream().filter(item->item.getText().equals("Last 7 days")).findFirst().orElseThrow().fire();
    var chart=(javafx.scene.chart.BarChart<?,?>)stage.getScene().lookup("#activityTrend");
    assertEquals(context.admin().getActivityTrend().size(),chart.getData().get(0).getData().size());
-   assertEquals(com.chatsystem.shared.ui.DisplayDates.date(context.admin().getActivityTrend().get(0).date()),chart.getData().get(0).getData().get(0).getXValue());
+   assertEquals(DisplayDates.date(context.admin().getActivityTrend().get(0).date()),chart.getData().get(0).getData().get(0).getXValue());
   }finally{stage.close();}return null;});
  }
  @Test void rangeRecomputesProjectionAndLinksNavigate() throws Exception { onFx(()->{var c=com.chatsystem.admin.TestContexts.create();var s=new Stage();try{var n=new AdminNavigator(s,c);n.start();var d=new DashboardController(c.admin(),n);assertTrue(d.selectRange(30, ChronoUnit.DAYS).isSuccess(),"range accepted");long narrow=d.metrics().loginCount();assertTrue(d.selectRange(365, ChronoUnit.DAYS).isSuccess(),"larger range accepted");assertTrue(d.metrics().loginCount()>=narrow,"larger range includes narrow results");d.showUsers();assertEquals(AdminRoute.USERS,n.currentRequest().route());d.showGroups();assertEquals(AdminRoute.GROUPS,n.currentRequest().route());d.showModeration();assertEquals(AdminRoute.MODERATION,n.currentRequest().route());assertEquals("Overview export is unavailable in the frontend-only demo.",d.exportReason());}finally{s.close();}return null;});}

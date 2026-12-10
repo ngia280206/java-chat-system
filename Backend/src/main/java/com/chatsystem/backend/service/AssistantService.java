@@ -46,12 +46,8 @@ public class AssistantService {
             case "SUGGEST" -> "Suggest a concise chat message based only on the user's draft or request, in the same language. Return only the suggested draft.";
             default -> throw new IllegalArgumentException("Choose REWRITE or SUGGEST.");
         };
-        instruction += " Return chat-ready plain text on a single line for a single-line chat composer."
-                + " Do not use Markdown headings, bullets, code fences, or emphasis markup unless those characters"
-                + " are explicitly intended as part of the requested message."
-                + " Express lists and multiple ideas in readable sentences on the same line."
-                + " Preserve meaningful punctuation and explicitly requested literal characters."
-                + " Do not add explanations, labels, or quotation marks around the draft.";
+        instruction += " Write a single-line plain text chat message. Avoid Markdown headings, lists, emphasis and code fences unless the user explicitly requests them."
+                + " Put explicitly requested literal markup inside backticks so its punctuation can be preserved.";
         if (url == null || url.isBlank() || apiKey == null || apiKey.isBlank() || model == null || model.isBlank()) {
             throw new IOException("Dịch vụ trợ lý chưa được cấu hình.");
         }
@@ -87,10 +83,34 @@ public class AssistantService {
             if (root == null) throw new IOException("Dịch vụ trợ lý trả kết quả trống.");
             var content = root.path("choices").path(0).path("message").path("content");
             if (!content.isTextual() || content.asText().isBlank()) throw new IOException("Dịch vụ trợ lý trả kết quả trống.");
-            return content.asText().strip();
+            String draft = chatDraft(content.asText());
+            if (draft.isEmpty()) throw new IOException("Dịch vụ trợ lý trả kết quả trống.");
+            return draft;
         } catch (JsonProcessingException invalidResponse) {
             throw new IOException("Phản hồi của dịch vụ trợ lý không hợp lệ.");
         }
+    }
+
+    private static final java.util.regex.Pattern INLINE_FORMAT = java.util.regex.Pattern.compile(
+            "`([^`]+)`|(?<![\\w\\\\])([*]{1,2}|_{1,2})(?=\\S)(.+?)(?<=\\S)\\2(?!\\w)");
+
+    static String chatDraft(String reply) {
+        var parts = new java.util.ArrayList<String>();
+        boolean fenced = false;
+        for (String line : reply.split("\\R")) {
+            line = line.strip();
+            if (line.matches("^```[\\w+-]*$")) {
+                fenced = !fenced;
+                continue;
+            }
+            if (!fenced) {
+                line = line.replaceFirst("^(?:#{1,6}|[-+*])\\h+", "");
+                line = INLINE_FORMAT.matcher(line).replaceAll(match ->
+                        java.util.regex.Matcher.quoteReplacement(match.group(1) != null ? match.group(1) : match.group(3)));
+            }
+            if (!line.isBlank()) parts.add(line);
+        }
+        return String.join(" ", parts);
     }
 
     private void requireUser(String token) throws SQLException {

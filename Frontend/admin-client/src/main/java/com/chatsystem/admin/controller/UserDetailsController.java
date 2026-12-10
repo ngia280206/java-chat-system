@@ -1,5 +1,7 @@
 package com.chatsystem.admin.controller;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.admin.navigation.*;
 import com.chatsystem.admin.ui.AdminAccountDialogs;
 import com.chatsystem.shared.model.*;
@@ -7,7 +9,6 @@ import com.chatsystem.shared.model.status.UserStatus;
 import com.chatsystem.shared.service.AdminService;
 import com.chatsystem.shared.remote.RemoteService;
 import com.chatsystem.shared.ui.ServiceTasks;
-import com.chatsystem.shared.validation.*;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -30,7 +31,7 @@ public final class UserDetailsController {
         historyList.setCellFactory(view -> new ListCell<>() {
             @Override protected void updateItem(LoginEvent event, boolean empty) {
                 super.updateItem(event, empty);
-                setText(empty || event == null ? null : com.chatsystem.shared.ui.DisplayDates.utcTimestamp(event.loggedInAt()) + " · " + event.device() + " · " + event.location());
+                setText(empty || event == null ? null : DisplayDates.utc(event.loggedInAt()) + " · " + event.device() + " · " + event.location());
             }
         });
         friendsList.setPlaceholder(new Label("No friends to display"));
@@ -63,8 +64,8 @@ public final class UserDetailsController {
         initialsLabel.setText(com.chatsystem.admin.ui.cell.RowLayout.initials(user.getDisplayName()));
         usernameLabel.setText("@" + user.getUsername() + " · ID " + id);
         addressLabel.setText("Address · " + (user.getAddress().isBlank() ? "Not supplied" : user.getAddress()));
-        birthLabel.setText("Date of birth · " + (user.getDateOfBirth() == null ? "Not supplied" : com.chatsystem.shared.ui.DisplayDates.date(user.getDateOfBirth())));
-        genderLabel.setText("Gender · " + user.getGender()); createdLabel.setText("Joined " + com.chatsystem.shared.ui.DisplayDates.utcTimestamp(user.getCreatedAt()));
+        birthLabel.setText("Date of birth · " + (user.getDateOfBirth() == null ? "Not supplied" : DisplayDates.date(user.getDateOfBirth())));
+        genderLabel.setText("Gender · " + user.getGender()); createdLabel.setText("Joined " + DisplayDates.utc(user.getCreatedAt()));
         statusLabel.setText(user.getStatus().name()); restrictButton.setText(user.getStatus() == UserStatus.LOCKED ? "Unlock user" : "Restrict user");
         boolean deleted = user.getStatus() == UserStatus.DELETED;
         editButton.setDisable(deleted); passwordButton.setDisable(deleted); deleteButton.setDisable(deleted); restrictButton.setDisable(deleted);
@@ -93,39 +94,31 @@ public final class UserDetailsController {
     private void confirmRestriction() {
         UserAccount user = service.getUser(id).orElse(null);
         if (user == null) return;
-        String reason = null;
-        if (user.getStatus() == UserStatus.LOCKED) {
+        boolean unlock = user.getStatus() == UserStatus.LOCKED;
+        long targetId = user.getId();
+        String reason;
+        if (unlock) {
             if (!confirm("Unlock " + user.getDisplayName() + "?")) return;
+            reason = null;
         } else {
-            var dialog = new TextInputDialog();
+            TextInputDialog dialog = new TextInputDialog();
             dialog.initOwner(restrictButton.getScene().getWindow());
             dialog.initModality(javafx.stage.Modality.WINDOW_MODAL);
             dialog.setTitle("Restrict user");
             dialog.setHeaderText("Restrict " + user.getDisplayName() + "?");
-            dialog.setContentText("Moderation decision (required):");
+            dialog.setContentText("Reason for restriction");
             dialog.getDialogPane().getStylesheets().add(navigator.stylesheet());
-            var ok = dialog.getDialogPane().lookupButton(ButtonType.OK);
-            ok.disableProperty().bind(dialog.getEditor().textProperty().isEmpty()
-                    .or(javafx.beans.binding.Bindings.createBooleanBinding(
-                            () -> dialog.getEditor().getText().isBlank(), dialog.getEditor().textProperty())));
-            var entered = dialog.showAndWait();
-            if (entered.isEmpty()) return;
-            reason = entered.get();
+            dialog.getDialogPane().lookupButton(ButtonType.OK).disableProperty().bind(
+                    javafx.beans.binding.Bindings.createBooleanBinding(
+                            () -> dialog.getEditor().getText().isBlank(), dialog.getEditor().textProperty()));
+            var decision = dialog.showAndWait();
+            if (decision.isEmpty()) return;
+            reason = decision.get();
         }
-        String decision = reason;
-        ServiceTasks.run(service, feedbackLabel, "Updating account...", () -> toggleRestriction(true, decision), result -> {
-            render(); feedbackLabel.setText(result.isSuccess() ? "Account updated" : result.errors().get(0).message());
-        });
-    }
-
-    public ValidationResult<Void> toggleRestriction(boolean confirmed) { return toggleRestriction(confirmed, null); }
-
-    public ValidationResult<Void> toggleRestriction(boolean confirmed, String reason) {
-        if (!confirmed) return ValidationResult.failure(List.of(ValidationError.global("Confirmation required")));
-        UserAccount user = service.getUser(id).orElse(null);
-        if (user == null) return ValidationResult.failure(List.of(ValidationError.global("User is unavailable")));
-        var result = user.getStatus() == UserStatus.LOCKED ? service.unlockUser(id) : service.lockUser(id, reason);
-        if (!(service instanceof RemoteService)) render();
-        return result;
+        ServiceTasks.run(service, feedbackLabel, "Updating account…",
+                () -> unlock ? service.unlockUser(targetId) : service.lockUser(targetId, reason), result -> {
+                    render();
+                    feedbackLabel.setText(result.isSuccess() ? "Account updated" : result.errors().get(0).message());
+                });
     }
 }

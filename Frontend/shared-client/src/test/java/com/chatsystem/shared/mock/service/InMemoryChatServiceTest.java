@@ -2,7 +2,6 @@ package com.chatsystem.shared.mock.service;
 
 import com.chatsystem.shared.mock.*;
 import com.chatsystem.shared.model.*;
-import com.chatsystem.shared.model.status.UserStatus;
 import com.chatsystem.shared.model.status.*;
 import com.chatsystem.shared.service.ChatService;
 import org.junit.jupiter.api.BeforeEach;

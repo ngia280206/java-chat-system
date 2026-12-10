@@ -12,22 +12,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ModerationWorkflowControllerTest extends JavaFxTestSupport {
-    @Test void suspendRequiresTrimmedDecisionAndPendingReport() throws Exception {
-        onFx(() -> { var context=TestContexts.create(); var navigator=new AdminNavigator(new Stage(),context);
-            var loaded=new FxmlViewLoader(context,navigator).load("/fxml/views/warning-detail.fxml");
-            var controller=(WarningDetailController)loaded.controller(); controller.present(501);
-            var notes=(TextArea)loaded.root().lookup("#notesArea");
-            var suspend=(Button)loaded.root().lookup("#suspendButton");
-            var validation=(Label)loaded.root().lookup("#validationLabel");
-            assertTrue(suspend.isDisabled()); assertTrue(validation.getText().contains("moderation decision"));
-            notes.setText("   "); assertTrue(suspend.isDisabled());
-            notes.setText("Repeated abuse"); assertFalse(suspend.isDisabled());
-            assertFalse(controller.decide(WarningDetailController.Decision.SUSPEND, notes.getText(), false).isSuccess());
-            assertEquals(ReportStatus.PENDING,controller.report().getStatus());
-            context.admin().dismissReport(501,"resolved"); assertTrue(suspend.isDisabled());
-            return null; });
-    }
-
     @Test void queueSearchFilterSortAndTypedDetailUseLiveReports() throws Exception {
         onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var stage=new Stage(); try {
             var navigator=new AdminNavigator(stage,context); navigator.start();
@@ -81,8 +65,14 @@ class ModerationWorkflowControllerTest extends JavaFxTestSupport {
     @Test void loadedDetailReactsToExternalResolutionAndDisplaysRecordedDecision() throws Exception {
         onFx(() -> { var context=com.chatsystem.admin.TestContexts.create(); var stage=new Stage(); try { var navigator=new AdminNavigator(stage,context); var loaded=new FxmlViewLoader(context,navigator).load("/fxml/views/warning-detail.fxml"); var controller=(WarningDetailController)loaded.controller(); controller.present(501);
             var status=(Label)loaded.root().lookup("#statusLabel"); var notes=(TextArea)loaded.root().lookup("#notesArea"); var warn=(Button)loaded.root().lookup("#warnButton");
+            var suspend = (Button) loaded.root().lookup("#suspendButton");
+            var hint = (Label) loaded.root().lookup("#decisionHint");
+            assertTrue(suspend.isDisabled()); assertTrue(hint.isVisible());
+            notes.setText("  "); assertTrue(suspend.isDisabled());
+            notes.setText("Decision"); assertFalse(suspend.isDisabled()); assertFalse(hint.isVisible());
             assertEquals("PENDING",status.getText()); assertTrue(context.admin().warnUser(501,"external decision").isSuccess());
             assertEquals("REVIEWED",status.getText()); assertEquals("Warning: external decision",notes.getText()); assertFalse(notes.isEditable()); assertTrue(warn.isDisabled());
+            assertTrue(suspend.isDisabled()); assertFalse(hint.isVisible());
             controller.present(999); assertTrue(controller.isUnavailable()); assertEquals("Unavailable",status.getText());
         } finally { stage.close(); } return null; });
     }

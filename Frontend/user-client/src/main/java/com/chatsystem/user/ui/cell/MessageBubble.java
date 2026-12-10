@@ -1,5 +1,7 @@
 package com.chatsystem.user.ui.cell;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.shared.model.Message;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
@@ -69,8 +71,9 @@ public final class MessageBubble extends ListCell<Message> {
         text.setMinWidth(0);
         text.setMinHeight(Region.USE_PREF_SIZE);
         text.setMaxWidth(Double.MAX_VALUE);
-        Label time = new Label(com.chatsystem.shared.ui.DisplayDates.shortTimestamp(message.getSentAt(), ZoneId.systemDefault()));
-        time.setTooltip(new Tooltip(com.chatsystem.shared.ui.DisplayDates.timestamp(message.getSentAt(), ZoneId.systemDefault())));
+        ZoneId zone = ZoneId.systemDefault();
+        Label time = new Label(DisplayDates.shortTimestamp(message.getSentAt(), zone));
+        time.setTooltip(new Tooltip(DisplayDates.timestamp(message.getSentAt(), zone)));
         time.getStyleClass().add("message-time");
         time.setMinHeight(Region.USE_PREF_SIZE);
         VBox bubble = new VBox(4, sender, text, time);

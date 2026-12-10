@@ -1,5 +1,7 @@
 package com.chatsystem.admin.controller;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.admin.navigation.*;
 import com.chatsystem.admin.ui.DisabledControlSupport;
 import com.chatsystem.admin.ui.cell.SummaryCell;
@@ -87,7 +89,7 @@ public final class DashboardController implements DisposableController {
         if(activityTrend==null) return;
         var series=new XYChart.Series<String,Number>();
         service.getActivityTrend().forEach(day -> series.getData().add(
-                new XYChart.Data<>(com.chatsystem.shared.ui.DisplayDates.date(day.date()),day.messages()+day.appOpens())));
+                new XYChart.Data<>(DisplayDates.date(day.date()),day.messages()+day.appOpens())));
         activityTrend.getData().setAll(List.of(series));
     }
 

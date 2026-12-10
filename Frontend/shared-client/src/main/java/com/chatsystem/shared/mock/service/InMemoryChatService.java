@@ -108,15 +108,17 @@ public final class InMemoryChatService implements ChatService, AutoCloseable {
         }
         if (conversation.getEntityId() != 0 && !entities.canReply(conversation)) return failure("This entity conversation is read-only or no longer assigned to you");
         long senderId = actor().getId();
-        if (conversation.getType() == ConversationType.DIRECT && store.getMembers().stream()
-                .filter(m -> m.getConversationId() == conversationId && m.getUserId() != senderId)
-                .anyMatch(m -> store.getUsers().stream().anyMatch(u -> u.getId() == m.getUserId() && u.getStatus() == UserStatus.LOCKED))) {
-            return failure("This recipient is currently restricted and cannot receive messages.");
-        }
-        if (conversation.getType() == ConversationType.DIRECT && store.getMembers().stream()
-                .filter(m -> m.getConversationId() == conversationId && m.getUserId() != senderId)
-                .anyMatch(m -> m.getLeftAt() != null || !activeUser(m.getUserId()) || blocked(senderId, m.getUserId()))) {
-            return failure("This direct conversation is unavailable while an account is inactive or blocked");
+        if (conversation.getType() == ConversationType.DIRECT) {
+            var peer = store.getMembers().stream()
+                    .filter(m -> m.getConversationId() == conversationId && m.getUserId() != senderId)
+                    .findFirst().orElse(null);
+            if (peer == null || peer.getLeftAt() != null) return failure("The recipient is unavailable.");
+            UserStatus status = store.getUsers().stream().filter(u -> u.getId() == peer.getUserId())
+                    .map(UserAccount::getStatus).findFirst().orElse(UserStatus.DELETED);
+            if (status == UserStatus.LOCKED) return failure("This recipient is currently restricted and cannot receive messages.");
+            if (status != UserStatus.ACTIVE || blocked(senderId, peer.getUserId())) {
+                return failure("This direct conversation is unavailable while an account is inactive or blocked");
+            }
         }
         long entityId = conversation.getEntityId();
         long scopeId = entities.scope().getEntityId();

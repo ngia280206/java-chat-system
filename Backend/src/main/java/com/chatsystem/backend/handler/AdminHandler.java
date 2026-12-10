@@ -43,7 +43,8 @@ public class AdminHandler {
                     admin.deleteUser(token, HandlerSupport.id(payload, "userId"));
                     break;
                 case "ADMIN_USER_LOCK":
-                    admin.setLocked(token, HandlerSupport.id(payload, "userId"), HandlerSupport.bool(payload, "locked"), HandlerSupport.optionalText(payload, "reason"));
+                    admin.setLocked(token, HandlerSupport.id(payload, "userId"), HandlerSupport.bool(payload, "locked"),
+                            HandlerSupport.optionalText(payload, "reason"));
                     break;
                 case "ADMIN_USER_PASSWORD":
                     admin.setPassword(token, HandlerSupport.id(payload, "userId"), HandlerSupport.text(payload, "password"));

@@ -748,39 +748,48 @@ BEGIN
     END IF;
 END $$;
 
--- Direct account decisions are separate from spam reports. Safe to re-run.
-CREATE TABLE IF NOT EXISTS chat.account_restriction_actions (
-    action_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    admin_id bigint NOT NULL REFERENCES chat.users(user_id) ON DELETE RESTRICT,
-    target_id bigint NOT NULL REFERENCES chat.users(user_id) ON DELETE RESTRICT,
-    locked boolean NOT NULL,
-    reason text,
-    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    CONSTRAINT ck_account_restriction_reason CHECK (NOT locked OR (reason IS NOT NULL AND reason ~ '[^[:space:]]'))
+-- SOURCE: 20_account_restrictions.sql
+-- Direct restrictions belong to an account, independently of spam reports.
+CREATE TABLE IF NOT EXISTS chat.account_restrictions (
+    restriction_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    admin_id bigint NOT NULL REFERENCES chat.users(user_id),
+    user_id bigint NOT NULL REFERENCES chat.users(user_id),
+    reason text NOT NULL CHECK (reason ~ '[^[:space:]]'),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
 CREATE OR REPLACE FUNCTION chat.set_account_locked(p_actor_id bigint, p_target_id bigint, p_locked boolean, p_reason text)
 RETURNS void LANGUAGE plpgsql SET search_path = chat, pg_temp AS $$
 BEGIN
+    PERFORM chat.require_system_admin(p_actor_id);
     IF p_locked IS NULL OR p_actor_id = p_target_id THEN
         RAISE EXCEPTION 'Choose another account and an explicit lock state' USING ERRCODE = '23514';
     END IF;
-    PERFORM chat.require_system_admin(p_actor_id);
     IF p_locked AND (p_reason IS NULL OR p_reason !~ '[^[:space:]]') THEN
-        RAISE EXCEPTION 'A moderation decision is required' USING ERRCODE = '23514';
+        RAISE EXCEPTION 'A restriction reason is required' USING ERRCODE = '23514';
     END IF;
     UPDATE chat.users SET status = CASE WHEN p_locked THEN 'LOCKED'::chat.user_status ELSE 'ACTIVE'::chat.user_status END
-    WHERE user_id = p_target_id AND status <> 'DELETED';
-    IF NOT FOUND THEN RAISE EXCEPTION 'Account is missing or deleted' USING ERRCODE = '23514'; END IF;
-    INSERT INTO chat.account_restriction_actions(admin_id, target_id, locked, reason)
-    VALUES (p_actor_id, p_target_id, p_locked, btrim(p_reason));
+    WHERE user_id = p_target_id AND status = CASE WHEN p_locked THEN 'ACTIVE'::chat.user_status ELSE 'LOCKED'::chat.user_status END;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Account unavailable for this status change' USING ERRCODE = '23514'; END IF;
+    IF p_locked THEN
+        INSERT INTO chat.account_restrictions(admin_id, user_id, reason) VALUES (p_actor_id, p_target_id, btrim(p_reason));
+    END IF;
 END $$;
 
--- Old clients may still unlock, but cannot bypass the mandatory decision for a restriction.
 CREATE OR REPLACE FUNCTION chat.set_account_locked(p_actor_id bigint, p_target_id bigint, p_locked boolean)
-RETURNS void LANGUAGE plpgsql SET search_path = chat, pg_temp AS $$
+RETURNS void LANGUAGE sql SET search_path = chat, pg_temp AS $$
+    SELECT chat.set_account_locked(p_actor_id, p_target_id, p_locked, NULL);
+$$;
+
+REVOKE EXECUTE ON FUNCTION chat.set_account_locked(bigint,bigint,boolean,text) FROM PUBLIC;
+DO $$
 BEGIN
-    PERFORM chat.set_account_locked(p_actor_id, p_target_id, p_locked, NULL);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'relay_backend') THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON chat.account_restrictions FROM relay_backend;
+        GRANT SELECT, INSERT ON chat.account_restrictions TO relay_backend;
+        GRANT USAGE, SELECT ON SEQUENCE chat.account_restrictions_restriction_id_seq TO relay_backend;
+        GRANT EXECUTE ON FUNCTION chat.set_account_locked(bigint,bigint,boolean,text) TO relay_backend;
+    END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION chat.guard_message() RETURNS trigger
@@ -794,14 +803,14 @@ BEGIN
         WHERE conversation_id = NEW.conversation_id AND user_id <> NEW.sender_id;
         IF v_peer IS NULL THEN RAISE EXCEPTION 'Direct conversation is incomplete' USING ERRCODE = '23514'; END IF;
         PERFORM chat.lock_user_pair(NEW.sender_id, v_peer);
-        -- Membership is checked before revealing a recipient's permitted availability state.
-        IF EXISTS (SELECT 1 FROM chat.conversation_members WHERE conversation_id = NEW.conversation_id
-                AND user_id = NEW.sender_id AND left_at IS NULL)
-           AND EXISTS (SELECT 1 FROM chat.users WHERE user_id = v_peer AND status = 'LOCKED') THEN
-            RAISE EXCEPTION 'Recipient is restricted' USING ERRCODE = 'P2104';
+        PERFORM user_id FROM chat.users WHERE user_id IN (NEW.sender_id, v_peer) ORDER BY user_id FOR SHARE;
+        PERFORM chat.require_active_user(NEW.sender_id);
+        IF EXISTS (SELECT 1 FROM chat.users WHERE user_id = v_peer AND status = 'LOCKED')
+            AND EXISTS (SELECT 1 FROM chat.conversation_members WHERE conversation_id = NEW.conversation_id
+                        AND user_id = NEW.sender_id AND left_at IS NULL) THEN
+            RAISE EXCEPTION 'Direct recipient is restricted' USING ERRCODE = 'P2104';
         END IF;
-        PERFORM chat.require_active_user(LEAST(NEW.sender_id, v_peer));
-        PERFORM chat.require_active_user(GREATEST(NEW.sender_id, v_peer));
+        PERFORM chat.require_active_user(v_peer);
         IF chat.pair_is_blocked(NEW.sender_id, v_peer) THEN
             RAISE EXCEPTION 'Direct messages are unavailable for a blocked pair' USING ERRCODE = '23514';
         END IF;
@@ -828,16 +837,6 @@ BEGIN
     NEW.message_seq := v_next;
     NEW.sent_at := clock_timestamp();
     RETURN NEW;
-END $$;
-
-REVOKE ALL ON chat.account_restriction_actions FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION chat.set_account_locked(bigint,bigint,boolean,text) FROM PUBLIC;
-DO $$ BEGIN
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'relay_backend') THEN
-        GRANT SELECT, INSERT ON chat.account_restriction_actions TO relay_backend;
-        GRANT USAGE, SELECT ON SEQUENCE chat.account_restriction_actions_action_id_seq TO relay_backend;
-        GRANT EXECUTE ON FUNCTION chat.set_account_locked(bigint,bigint,boolean,text) TO relay_backend;
-    END IF;
 END $$;
 
 COMMIT;

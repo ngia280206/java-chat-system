@@ -1,5 +1,7 @@
 package com.chatsystem.admin.ui;
 
+import com.chatsystem.shared.ui.DisplayDates;
+
 import com.chatsystem.shared.model.UserAccount;
 import com.chatsystem.shared.service.AdminService;
 import javafx.geometry.Insets;
@@ -29,8 +31,7 @@ public final class AdminAccountDialogs {
         TextField username = new TextField(creating ? "" : user.getUsername());
         TextField email = new TextField(creating ? "" : user.getEmail());
         TextField address = new TextField(creating ? "" : user.getAddress());
-        DatePicker dob = new DatePicker(creating ? null : user.getDateOfBirth());
-        com.chatsystem.shared.ui.DisplayDates.configure(dob);
+        DatePicker dob = DisplayDates.configure(new DatePicker(creating ? null : user.getDateOfBirth()));
         PasswordField initialPassword = new PasswordField();
         ChoiceBox<String> gender = new ChoiceBox<>();
         gender.getItems().setAll("Not specified", "Male", "Female", "Other");

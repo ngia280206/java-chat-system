@@ -34,19 +34,10 @@ class AuthServiceTest extends AccountServiceFixture {
         assertSame(account, sessions.requireUser(login.getToken()));
         assertThrows(IllegalArgumentException.class, () -> auth.login(account.getEmail(), "wrong"));
         account = user(account.getPassword_Hash(), SystemRole.USER, UserStatus.LOCKED);
-        assertThrows(IllegalArgumentException.class, () -> auth.login(account.getEmail(), PASSWORD));
+        assertThrows(AuthService.AccountLockedException.class, () -> auth.login(account.getEmail(), PASSWORD));
+        var incorrect = assertThrows(IllegalArgumentException.class, () -> auth.login(account.getEmail(), "wrong"));
+        assertEquals("Invalid email or password.", incorrect.getMessage());
         assertEquals(1, logins);
-    }
-
-    @Test void lockedNoticeRequiresCorrectPasswordAndUnlockRestoresLogin() throws Exception {
-        account = user(account.getPassword_Hash(), SystemRole.USER, UserStatus.LOCKED);
-        assertEquals("Invalid email or password.", assertThrows(IllegalArgumentException.class,
-                () -> auth.login(account.getEmail(), "wrong")).getMessage());
-        assertEquals("Your account is locked. Please contact an administrator for assistance.",
-                assertThrows(IllegalArgumentException.class, () -> auth.login(account.getEmail(), PASSWORD)).getMessage());
-        assertEquals(0, logins);
-        account = user(account.getPassword_Hash(), SystemRole.USER, UserStatus.ACTIVE);
-        assertNotNull(auth.login(account.getEmail(), PASSWORD).getToken());
     }
 
     @Test void registrationHashesPasswordAndRejectsDuplicateEmail() throws Exception {

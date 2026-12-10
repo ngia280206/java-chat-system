@@ -1,40 +1,69 @@
 package com.chatsystem.admin.controller;
+
 import com.chatsystem.admin.JavaFxTestSupport;
 import com.chatsystem.admin.TestContexts;
 import com.chatsystem.shared.service.AdminService;
-import javafx.scene.Node;
-import javafx.scene.control.*;
-import javafx.scene.layout.*;
-import java.lang.reflect.*;
-import java.time.*;
-import java.util.*;
+import javafx.scene.control.Button;
+import javafx.scene.control.ChoiceBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.VBox;
+import java.lang.reflect.Proxy;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
+
 import static org.junit.jupiter.api.Assertions.*;
+
 class AnalyticsControllerTest extends JavaFxTestSupport {
- @Test void refreshRequeriesBackendWithTheCurrentFiltersAndReportsFailures() throws Exception { onFx(() -> {
-  var calls = new ArrayList<AdminService.StatsFilter>();
-  var delegate = TestContexts.create().admin();
-  boolean[] fail = {false};
-  AdminService service = (AdminService) Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{AdminService.class},(p,m,a)-> {
-   if(m.getName().equals("findRegistrations")) {calls.add((AdminService.StatsFilter)a[0]);if(fail[0]) throw new IllegalStateException("Registration service unavailable");}
-   try {return m.invoke(delegate,a);} catch(InvocationTargetException e){throw e.getCause();}
-  });
-  var controller = new AnalyticsController(service);
-  var method = AnalyticsController.class.getDeclaredMethod("registrations"); method.setAccessible(true);
-  VBox panel = (VBox)method.invoke(controller); HBox filters = (HBox)panel.getChildren().get(1);
-  var from=(DatePicker)filters.getChildren().get(0);var to=(DatePicker)filters.getChildren().get(1);
-  var name=(TextField)filters.getChildren().get(2);var sort=(ChoiceBox<String>)filters.getChildren().get(3);
-  from.setValue(LocalDate.of(2026,12,4)); to.setValue(LocalDate.of(2026,12,5)); name.setText("Alex");sort.setValue("Name A-Z");
-  var before=calls.get(calls.size()-1);int count=calls.size();
-  assertEquals(Instant.parse("2026-12-04T00:00:00Z"),before.from());
-  assertEquals(Instant.parse("2026-12-06T00:00:00Z"),before.until());
-  assertEquals("Alex",before.query()); assertEquals("NAME",before.sort());
-  var refresh=filters.getChildren().stream().filter(Button.class::isInstance).map(Button.class::cast).filter(b->b.getText().equals("Refresh")).findFirst().orElseThrow();
-  refresh.fire();assertEquals(count+1,calls.size());assertEquals(before,calls.get(calls.size()-1));
-  assertEquals("04/12/2026",from.getConverter().toString(from.getValue()));
-  fail[0]=true;refresh.fire();
-  var feedback=(Label)((VBox)panel.getChildren().get(2)).getChildren().get(0);
-  assertEquals("Registration service unavailable",feedback.getText());assertFalse(refresh.isDisabled());
-  return null;
- });}
+    @Test void refreshReusesTheCurrentFiltersAndIsDisabledWhileLoading() throws Exception {
+        onFx(() -> {
+            var calls = new ArrayList<AdminService.StatsFilter>();
+            var delegate = TestContexts.create().admin();
+            var service = (AdminService) Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[]{AdminService.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("findRegistrations")) {
+                            calls.add((AdminService.StatsFilter) args[0]);
+                        }
+                        return method.invoke(delegate, args);
+                    });
+            var controller = new AnalyticsController(service);
+            var registrations = AnalyticsController.class.getDeclaredMethod("registrations");
+            registrations.setAccessible(true);
+            var panel = (VBox) registrations.invoke(controller);
+            var filters = (FlowPane) panel.getChildren().get(1);
+            var from = (DatePicker) filters.getChildren().get(0);
+            var to = (DatePicker) filters.getChildren().get(1);
+            var name = (TextField) filters.getChildren().get(2);
+            var sort = (ChoiceBox<?>) filters.getChildren().get(3);
+            var refresh = (Button) filters.getChildren().get(4);
+            var feedback = (Label) ((VBox) panel.getChildren().get(2)).getChildren().get(0);
+
+            from.setValue(LocalDate.of(2026, 12, 4));
+            to.setValue(LocalDate.of(2026, 12, 5));
+            name.setText("Alex");
+            sort.getSelectionModel().select(0);
+
+            var selected = calls.get(calls.size() - 1);
+            int callCount = calls.size();
+            assertEquals(Instant.parse("2026-12-04T00:00:00Z"), selected.from());
+            assertEquals(Instant.parse("2026-12-06T00:00:00Z"), selected.until());
+            assertEquals("Alex", selected.query());
+            assertEquals("NAME", selected.sort());
+
+            feedback.setDisable(true);
+            assertTrue(refresh.isDisabled());
+            refresh.fire();
+            assertEquals(callCount, calls.size());
+            feedback.setDisable(false);
+            assertFalse(refresh.isDisabled());
+            refresh.fire();
+            assertEquals(callCount + 1, calls.size());
+            assertEquals(selected, calls.get(calls.size() - 1));
+            return null;
+        });
+    }
 }

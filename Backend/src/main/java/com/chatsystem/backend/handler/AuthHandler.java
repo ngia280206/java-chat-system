@@ -37,6 +37,8 @@ public class AuthHandler {
                 try {
                     LoginResult loginResult = authService.login(email, password, type.equals("ADMIN_LOGIN"));
                     return new ApiResponse(requestId, true, loginResult.toMap(), null, null);
+                } catch (AuthService.AccountLockedException locked) {
+                    return new ApiResponse(requestId, false, null, "ACCOUNT_LOCKED", locked.getMessage());
                 } catch (Exception e) {
                     return new ApiResponse(requestId, false, null, "LOGIN_FAILED", e.getMessage());
                 }
