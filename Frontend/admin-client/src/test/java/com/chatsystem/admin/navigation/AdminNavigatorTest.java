@@ -17,7 +17,7 @@ class AdminNavigatorTest extends JavaFxTestSupport {
         assertEquals(2, ViewRequest.user(2).entityId().orElseThrow().value());
     }
 
-    @Test void dashboardStartsInOneFixedShellWithDisabledUndefinedRoutes() throws Exception {
+    @Test void dashboardStartsInOneFixedShellWithoutUnsupportedSidebarItems() throws Exception {
         onFx(() -> {
             Stage stage = new Stage();
             try {
@@ -28,8 +28,11 @@ class AdminNavigatorTest extends JavaFxTestSupport {
                 Parent shell = stage.getScene().getRoot(); assertEquals(1, shell.lookupAll(".sidebar").size());
                 for (String id : new String[]{"usersButton", "groupsButton", "moderationButton", "dashboardButton"}) ((Button)shell.lookup("#"+id)).fire();
                 assertSame(shell, stage.getScene().getRoot());
-                assertDisabled(shell, "settingsButton", "Admin settings are unavailable because this demo has no admin settings screen.");
-                assertDisabled(shell, "helpButton", "Help and support are unavailable because no support destination is defined.");
+                var sidebar = shell.lookup(".sidebar");
+                assertNull(sidebar.lookup("#settingsButton"));
+                assertNull(sidebar.lookup("#settingsWrapper"));
+                assertNull(sidebar.lookup("#helpButton"));
+                assertNull(sidebar.lookup("#helpWrapper"));
             } finally { stage.close(); }
             return null;
         });
@@ -43,10 +46,5 @@ class AdminNavigatorTest extends JavaFxTestSupport {
                 assertTrue(assertThrows(IllegalArgumentException.class, () -> loader.resource("/css/missing.css")).getMessage().contains("/css/missing.css"));
             } finally { stage.close(); } return null;
         });
-    }
-
-    private static void assertDisabled(Parent shell, String id, String reason) {
-        Button button = (Button)shell.lookup("#"+id); assertTrue(button.isDisabled()); assertFalse(button.getParent().isDisabled());
-        assertEquals(reason, button.getParent().getAccessibleText());
     }
 }

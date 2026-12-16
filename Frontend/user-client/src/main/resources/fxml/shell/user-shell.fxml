@@ -28,9 +28,6 @@
       <Region prefHeight="15"/>
       <Label text="ACCOUNT" styleClass="sidebar-heading"/>
       <Button fx:id="settingsButton" text="Settings" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="SETTINGS" /></graphic></Button>
-      <StackPane fx:id="helpWrapper" alignment="CENTER_LEFT">
-        <Button fx:id="helpButton" text="Help &amp; support" styleClass="nav-button" prefWidth="206"><graphic><RelayIcon symbol="HELP" /></graphic></Button>
-      </StackPane>
       <Region minHeight="15" VBox.vgrow="ALWAYS"/>
       <VBox spacing="12" styleClass="sidebar-footer">
         <Label fx:id="syncStatus" styleClass="tiny-muted" wrapText="true"/>

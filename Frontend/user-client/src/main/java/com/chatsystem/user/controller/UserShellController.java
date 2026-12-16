@@ -5,7 +5,6 @@ import com.chatsystem.shared.session.UserSession;
 import com.chatsystem.user.navigation.UserNavigator;
 import com.chatsystem.user.navigation.UserRoute;
 import com.chatsystem.user.navigation.ViewRequest;
-import com.chatsystem.user.ui.DisabledControlSupport;
 import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
@@ -35,8 +34,6 @@ public final class UserShellController {
     @FXML private Button reportsButton;
     @FXML private Button profileButton;
     @FXML private Button settingsButton;
-    @FXML private Button helpButton;
-    @FXML private StackPane helpWrapper;
     @FXML private Label currentUserName;
     @FXML private Label currentUserInitials;
     @FXML private StackPane contentHost;
@@ -60,8 +57,6 @@ public final class UserShellController {
                 UserRoute.GROUP_MANAGEMENT, groupsButton, UserRoute.SPAM_REPORTS, reportsButton,
                 UserRoute.PROFILE, profileButton, UserRoute.SETTINGS, settingsButton);
         navigationButtons.forEach((route, button) -> button.setOnAction(event -> navigator.navigate(ViewRequest.of(route))));
-        DisabledControlSupport.install(helpButton, helpWrapper,
-                "Help and support are unavailable because no support destination is defined.");
         // The shell is created for one authenticated identity and discarded at sign out.
         UserAccount user = Objects.requireNonNull(session.getCurrentUser(), "Authenticated shell requires a user");
         currentUserName.textProperty().bind(user.displayNameProperty());
