@@ -48,7 +48,7 @@ public class StatisticsRepository {
         String sql = BOUNDS + """
                 SELECT %s
                 FROM chat.users u CROSS JOIN bounds b
-                WHERE strpos(lower(u.full_name), lower(?)) > 0
+                WHERE (strpos(lower(u.full_name), lower(?)) > 0 OR strpos(lower(u.email), lower(?)) > 0)                     
                     AND (b.from_at IS NULL OR u.created_at >= b.from_at)
                     AND (b.until_at IS NULL OR u.created_at < b.until_at)
                 ORDER BY %s
@@ -57,6 +57,7 @@ public class StatisticsRepository {
              PreparedStatement statement = connection.prepareStatement(sql)) {
             bindRange(statement, filter.from(), filter.until());
             statement.setString(3, query(filter));
+            statement.setString(4, query(filter));
             try (ResultSet result = statement.executeQuery()) {
                 List<UserInfo> users = new ArrayList<>();
                 while (result.next()) users.add(mapRow(result));
