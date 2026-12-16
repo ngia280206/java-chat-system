@@ -72,6 +72,9 @@ class UserNavigatorTest extends JavaFxTestSupport {
                 context.auth().login(MockFixtures.DEMO_EMAIL, MockFixtures.DEMO_PASSWORD, false);
                 Parent shell = stage.getScene().getRoot();
                 assertEquals(1, shell.lookupAll(".sidebar").size());
+                var sidebar = shell.lookup(".sidebar");
+                assertNull(sidebar.lookup("#helpButton"));
+                assertNull(sidebar.lookup("#helpWrapper"));
                 String[] ids = {"friendsButton", "groupsButton", "reportsButton", "profileButton", "settingsButton", "chatsButton"};
                 UserRoute[] routes = {UserRoute.FRIENDS, UserRoute.GROUP_MANAGEMENT, UserRoute.SPAM_REPORTS,
                         UserRoute.PROFILE, UserRoute.SETTINGS, UserRoute.CHAT_HOME};
@@ -83,15 +86,13 @@ class UserNavigatorTest extends JavaFxTestSupport {
                     assertEquals(1, shell.lookupAll(".sidebar").size());
                     assertTrue(button.getStyleClass().contains("nav-active"));
                     assertEquals(1, shell.lookupAll(".nav-active").size());
-                    assertFalse(((javafx.scene.layout.StackPane) shell.lookup("#contentHost")).getChildren().isEmpty());
+                    var contentHost = (javafx.scene.layout.StackPane) shell.lookup("#contentHost");
+                    assertFalse(contentHost.getChildren().isEmpty());
+                    if (routes[i] == UserRoute.SETTINGS) assertNotNull(contentHost.lookup("#savePreferencesButton"));
                 }
                 context.profiles().updateProfile("Taylor Smith", "taylorsmith", "", ProfileVisibility.EVERYONE);
                 assertEquals("Taylor Smith", ((Label) shell.lookup("#currentUserName")).getText());
                 assertEquals("TS", ((Label) shell.lookup("#currentUserInitials")).getText());
-                Button help = (Button) shell.lookup("#helpButton");
-                assertTrue(help.isDisabled());
-                assertFalse(help.getParent().isDisabled());
-                assertEquals("Help and support are unavailable because no support destination is defined.", help.getParent().getAccessibleText());
                 context.auth().logout();
                 assertEquals(UserRoute.LOGIN, navigator.currentRequest().route());
                 assertEquals(1240, stage.getScene().getWidth());

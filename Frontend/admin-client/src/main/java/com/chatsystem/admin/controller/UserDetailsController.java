@@ -7,6 +7,7 @@ import com.chatsystem.admin.ui.AdminAccountDialogs;
 import com.chatsystem.shared.model.*;
 import com.chatsystem.shared.model.status.UserStatus;
 import com.chatsystem.shared.service.AdminService;
+import com.chatsystem.shared.service.AuthService;
 import com.chatsystem.shared.remote.RemoteService;
 import com.chatsystem.shared.ui.ServiceTasks;
 import javafx.collections.FXCollections;
@@ -16,15 +17,22 @@ import java.util.*;
 
 public final class UserDetailsController {
     private final AdminService service;
+    private final AuthService auth;
     private final AdminNavigator navigator;
     private long id;
     @FXML private Label initialsLabel, nameLabel, emailLabel, statusLabel, createdLabel, usernameLabel, addressLabel, birthLabel, genderLabel, feedbackLabel;
     @FXML private Button backButton, restrictButton, historyButton, editButton, passwordButton, deleteButton;
+    @FXML private Button resetPasswordButton;
+    @FXML private Label passwordResetFeedback;
     @FXML private ListView<LoginEvent> historyList;
     @FXML private ListView<ActivityEvent> activityList;
     @FXML private ListView<UserAccount> friendsList;
 
-    public UserDetailsController(AdminService service, AdminNavigator navigator) { this.service = service; this.navigator = navigator; }
+    public UserDetailsController(AdminService service, AuthService auth, AdminNavigator navigator) {
+        this.service = service;
+        this.auth = auth;
+        this.navigator = navigator;
+    }
 
     @FXML private void initialize() {
         activityList.setCellFactory(view -> new com.chatsystem.admin.ui.cell.ActivityEventCell());
@@ -44,12 +52,15 @@ public final class UserDetailsController {
         historyButton.setOnAction(event -> present(id));
         editButton.setOnAction(event -> service.getUser(id).ifPresent(user -> { AdminAccountDialogs.showEditor(service, user, navigator.stylesheet()); render(); }));
         passwordButton.setOnAction(event -> service.getUser(id).ifPresent(user -> AdminAccountDialogs.showPassword(service, user, navigator.stylesheet())));
+        resetPasswordButton.setOnAction(event -> confirmPasswordReset());
         deleteButton.setOnAction(event -> confirmDelete());
         restrictButton.setOnAction(event -> confirmRestriction());
     }
 
     public void present(long userId) {
         id = userId;
+        resetPasswordButton.disableProperty().unbind();
+        resetPasswordButton.setDisable(true);
         if (!(service instanceof RemoteService)) { render(); return; }
         ServiceTasks.latest(service, feedbackLabel, "Loading account…", () -> {
             try { service.loadUser(userId); return true; }
@@ -69,11 +80,32 @@ public final class UserDetailsController {
         statusLabel.setText(user.getStatus().name()); restrictButton.setText(user.getStatus() == UserStatus.LOCKED ? "Unlock user" : "Restrict user");
         boolean deleted = user.getStatus() == UserStatus.DELETED;
         editButton.setDisable(deleted); passwordButton.setDisable(deleted); deleteButton.setDisable(deleted); restrictButton.setDisable(deleted);
+        resetPasswordButton.disableProperty().bind(user.statusProperty().isNotEqualTo(UserStatus.ACTIVE)
+                .or(passwordResetFeedback.disabledProperty()));
         friendsList.setItems(FXCollections.observableArrayList(service.getFriendIds(id).stream()
                 .map(friend -> service.getUser(friend).orElse(null)).filter(Objects::nonNull).toList()));
         historyList.setItems(FXCollections.observableArrayList(service.getLoginHistory(id)));
         activityList.setItems(FXCollections.observableArrayList(service.getUserActivity(id)));
         feedbackLabel.setText("");
+    }
+
+    private void confirmPasswordReset() {
+        UserAccount user = service.getUser(id).orElse(null);
+        if (user == null || resetPasswordButton.isDisabled()) return;
+
+        String email = user.getEmail();
+        var reset = new ButtonType("Reset password", ButtonBar.ButtonData.OK_DONE);
+        var dialog = new Alert(Alert.AlertType.CONFIRMATION,
+                "A new password will be sent to " + email + ".", reset, ButtonType.CANCEL);
+        dialog.initOwner(resetPasswordButton.getScene().getWindow());
+        dialog.setTitle("Reset password");
+        dialog.setHeaderText("Reset password for " + user.getDisplayName() + "?");
+        dialog.getDialogPane().getStylesheets().add(navigator.stylesheet());
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != reset || user.getStatus() != UserStatus.ACTIVE) return;
+
+        ServiceTasks.run(service, passwordResetFeedback, "Requesting password reset…",
+                () -> auth.beginPasswordReset(email), result -> passwordResetFeedback.setText(result.isSuccess()
+                        ? "Password reset requested for " + email + "." : result.errors().get(0).message()));
     }
 
     private boolean confirm(String message) {

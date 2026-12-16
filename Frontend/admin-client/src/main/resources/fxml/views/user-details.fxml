@@ -40,8 +40,10 @@
   <HBox spacing="12" alignment="CENTER_LEFT">
     <Button fx:id="editButton" text="Edit profile" styleClass="secondary-button" />
     <Button fx:id="passwordButton" text="Update password" styleClass="secondary-button" />
+    <Button fx:id="resetPasswordButton" text="Reset password" styleClass="secondary-button" disable="true" />
     <Button fx:id="restrictButton" text="Restrict user" styleClass="danger-button" />
     <Button fx:id="deleteButton" text="Delete account" styleClass="danger-button" />
+    <Label fx:id="passwordResetFeedback" wrapText="true" />
   </HBox>
   <VBox spacing="14" styleClass="card">
     <HBox spacing="12" alignment="CENTER_LEFT">

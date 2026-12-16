@@ -16,7 +16,7 @@ public final class FxmlViewLoader {
         if(type==AnalyticsController.class)return new AnalyticsController(context.admin());
         if(type==DashboardController.class)return new DashboardController(context.admin(),navigator);
         if(type==UsersController.class)return new UsersController(context.admin(),navigator);
-        if(type==UserDetailsController.class)return new UserDetailsController(context.admin(),navigator);
+        if(type==UserDetailsController.class)return new UserDetailsController(context.admin(), context.auth(), navigator);
         if(type==GroupsController.class)return new GroupsController(context.admin(),navigator);
         if(type==GroupDetailsController.class)return new GroupDetailsController(context.admin(),navigator);
         if(type==ModerationController.class)return new ModerationController(context.admin(),navigator);
